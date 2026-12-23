@@ -1,21 +1,32 @@
 <script lang="ts">
+  import { AutoScroll, pull } from "./auto-scroll";
   import { alt, formatPosition } from "./format";
   import { history } from "./history.svelte";
   import { markerDrag } from "./marker-drag.svelte";
   import { deleteMarker, renameMarker } from "./markers";
+  import { nameKey } from "./name-field";
   import { BEATS_PER_BAR, TICKS_PER_BEAT, timeline, TOTAL_BEATS, transport, view, type Marker } from "./state.svelte";
 
   let {
     ppb,
     step,
+    scroller,
+    inset,
     compact = false,
+    dragging = $bindable(false),
   }: {
     /** Pixels per beat. */
     ppb: number;
     /** Grid step in beats that loop edges snap to; 0 for none. */
     step: number;
+    /** The view that this ruler scrolls with, for drags held at its edge. */
+    scroller: () => HTMLElement | undefined;
+    /** Pixels at the left of that view that do not scroll. */
+    inset: number;
     /** For a low ruler: markers and loop get no strip of their own. */
     compact?: boolean;
+    /** Tells the view that a drag is going on, so that it does not page away from it. */
+    dragging?: boolean;
   } = $props();
 
   const BEAT_LABELS_FROM = 80; // pixels per beat
@@ -37,9 +48,9 @@
      the other one), or a new loop region (`anchor` is where it starts). */
   type Hit = { kind: "playhead" } | { kind: "edge" | "region"; anchor: number };
 
-  const beatAt = (e: PointerEvent) => (e.clientX - el.getBoundingClientRect().left) / ppb;
+  const beatAt = (x: number) => (x - el.getBoundingClientRect().left) / ppb;
   function hit(e: PointerEvent): Hit {
-    const beat = beatAt(e);
+    const beat = beatAt(e.clientX);
     const near = (at: number, px: number) => Math.abs(at - beat) * ppb <= px;
     const { region, position } = transport;
     const onPlayhead = near(position, HANDLE_PX);
@@ -52,7 +63,11 @@
     return onPlayhead ? { kind: "playhead" } : { kind: "region", anchor: beat };
   }
 
-  let press: { x: number; hit: Hit; moved: boolean } | null = null;
+  /* A press on the ruler itself. One on a marker is kept by `markerDrag`. */
+  let press: { hit: Hit; moved: boolean } | null = null;
+  /* The pointer while a button is down. It is remembered because the ruler can
+     scroll under a pointer that is standing still. */
+  let pointer: { x: number; fromX: number; shift: boolean } | null = null;
   let over = $state<Hit["kind"]>("region");
 
   /** Sets the loop from `anchor` to `beat`, at least one step long. */
@@ -75,32 +90,69 @@
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
     e.preventDefault(); // keep mouse use from leaving a focus ring behind
-    el.setPointerCapture(e.pointerId);
-    press = { x: e.clientX, hit: hit(e), moved: false };
+    press = { hit: hit(e), moved: false };
+    hold(e, el);
+  }
+  function hold(e: PointerEvent, by: HTMLElement) {
+    by.setPointerCapture(e.pointerId);
+    pointer = { x: e.clientX, fromX: e.clientX, shift: e.shiftKey };
+    auto.start();
   }
   function move(e: PointerEvent) {
-    if (!press) {
+    if (!pointer) {
       over = hit(e).kind;
       return;
     }
-    if (!press.moved && Math.abs(e.clientX - press.x) < THRESHOLD_PX) return;
-    press.moved = true;
-    if (press.hit.kind === "playhead") {
-      transport.scrubbing = true;
-      transport.seek(beatAt(e));
-    } else setLoop(press.hit.anchor, beatAt(e), e.shiftKey);
+    pointer = { ...pointer, x: e.clientX, shift: e.shiftKey };
+    follow();
   }
+  /** In a drag here: whether it is in the right half of the view, where the readout
+      goes to the left of the marker to stay in sight. */
+  let rightHalf = $state<boolean | null>(null);
+  /** Brings a drag up to date with the pointer. */
+  function follow() {
+    if (!pointer) return;
+    const { x, fromX, shift } = pointer;
+    if (!press) markerDrag.move(x, beatAt(x), shift ? 0 : step);
+    else if (press.moved || Math.abs(x - fromX) >= THRESHOLD_PX) {
+      press.moved = true;
+      if (press.hit.kind === "playhead") {
+        transport.scrubbing = true;
+        transport.seek(beatAt(x));
+      } else setLoop(press.hit.anchor, beatAt(x), shift);
+    }
+    dragging = isDrag();
+    const view = scroller();
+    if (view) rightHalf = x - view.getBoundingClientRect().left > (inset + view.clientWidth) / 2;
+  }
+  const isDrag = () => (press ? press.moved : markerDrag.number !== null);
   function up(e: PointerEvent) {
-    if (press && !press.moved) transport.seek(beatAt(e));
+    if (press && !press.moved) transport.seek(beatAt(e.clientX));
   }
   function lost() {
-    press = null;
+    press = pointer = rightHalf = null;
+    dragging = false;
     transport.scrubbing = false;
+    auto.stop();
   }
+  const auto = new AutoScroll(
+    () => {
+      const view = scroller();
+      if (!pointer || !view || !isDrag()) return { x: 0, y: 0 };
+      const { left } = view.getBoundingClientRect();
+      return { x: pull(pointer.x, pointer.fromX, left + inset, left + view.clientWidth), y: 0 };
+    },
+    (dx) => {
+      scroller()?.scrollBy(dx, 0);
+      follow();
+    },
+  );
+  $effect(() => () => auto.stop());
+
   function markerDown(e: PointerEvent & { currentTarget: HTMLElement }, marker: Marker) {
     if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    markerDrag.press(marker, e.clientX, beatAt(e));
+    markerDrag.press(marker, e.clientX, beatAt(e.clientX));
+    hold(e, e.currentTarget);
   }
   function pressMarker(e: MouseEvent, marker: Marker) {
     if (markerDrag.moved && e.detail > 0) return; // the end of a drag, not a click
@@ -116,11 +168,6 @@
     if (renaming !== marker.number) return; // cancelled, or already done
     renaming = null;
     renameMarker(marker, name);
-  }
-  function renameKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }, marker: Marker) {
-    if (e.isComposing) return; // Enter is still choosing Japanese text
-    if (e.key === "Enter") rename(marker, e.currentTarget.value);
-    else if (e.key === "Escape") renaming = null;
   }
 
   const FLAG_PX = $derived(compact ? 7 : 15); // the least a marker takes
@@ -200,7 +247,7 @@
           el.focus();
           el.select();
         }}
-        onkeydown={(e) => renameKey(e, m)}
+        onkeydown={(e) => nameKey(e, (name) => rename(m, name), () => (renaming = null))}
         onblur={(e) => rename(m, e.currentTarget.value)}
       />
     {:else}
@@ -210,14 +257,17 @@
         aria-label={m.name ? `Marker ${m.number}, ${m.name}` : `Marker ${m.number}`}
         title={describe(m)}
         onpointerdown={(e) => markerDown(e, m)}
-        onpointermove={(e) => markerDrag.move(e.clientX, beatAt(e), e.shiftKey ? 0 : step)}
-        onlostpointercapture={() => markerDrag.release()}
+        onpointermove={(e) => pointer && move(e)}
+        onlostpointercapture={() => {
+          markerDrag.release();
+          lost();
+        }}
         ondblclick={(e) => markerDouble(e, m)}
         onclick={(e) => pressMarker(e, m)}>{compact ? "" : (m.name ?? m.number)}</button
       >
     {/if}
     {#if markerDrag.number === m.number}
-      <span class={["readout", { flip: m.beat > TOTAL_BEATS / 2 }]} style="left:{m.beat * ppb}px"
+      <span class={["readout", { flip: rightHalf ?? m.beat > TOTAL_BEATS / 2 }]} style="left:{m.beat * ppb}px"
         >{formatPosition(m.beat)}</span
       >
     {/if}

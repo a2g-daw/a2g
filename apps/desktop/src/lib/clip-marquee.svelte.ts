@@ -4,7 +4,7 @@
    Neither depends on the scroll, so the box stays put while the view moves. */
 
 import { end } from "./clip-edit";
-import { selection, TOTAL_BEATS, tracks } from "./state.svelte";
+import { selection, TOTAL_BEATS, tracks, type Track } from "./state.svelte";
 
 interface Point {
   beat: number;
@@ -32,22 +32,27 @@ class ClipMarquee {
   /** The box, once the pointer has really moved. */
   box = $state.raw<{ left: number; right: number; top: number; bottom: number } | null>(null);
 
-  /** A press on an empty place of the lane `trackId`. With `add`, what is selected
-      stays; without, it is let go of at once. */
-  press(trackId: string, at: Point, px: Pixels, add: boolean) {
+  /** A press on an empty place of the lane of `track`, or with null, below them all.
+      With `add`, what is selected stays. Without, a lane is selected and all clips are
+      let go of at once; below, nothing changes until a box is drawn. */
+  press(track: Track | null, at: Point, px: Pixels, add: boolean) {
     const restore = selection.keep();
-    if (!add) {
-      selection.selectTrack(trackId);
+    if (!add && track) {
+      selection.selectTrack(track.id);
       selection.deselectClip();
     }
-    this.#press = { at, px, base: selection.clips, restore, trackId: selection.track.id };
+    this.#press = { at, px, base: add ? selection.clips : [], restore, trackId: selection.track.id };
   }
-  move(to: Point, px: Pixels) {
+  /** `bottom` is as far down as the box may reach. */
+  move(to: Point, px: Pixels, bottom: number) {
     const p = this.#press;
-    if (!p || (!this.box && Math.hypot(px.x - p.px.x, px.y - p.px.y) < THRESHOLD_PX)) return;
-    const lanes = tracks.reduce((sum, t) => sum + t.height, 0);
+    if (!p) return;
+    if (!this.box) {
+      if (Math.hypot(px.x - p.px.x, px.y - p.px.y) < THRESHOLD_PX) return;
+      if (!p.base.length) selection.deselectClip();
+    }
     const beat = Math.min(TOTAL_BEATS, Math.max(0, to.beat));
-    const y = Math.min(lanes, Math.max(0, to.y));
+    const y = Math.min(bottom, Math.max(0, to.y));
     this.box = {
       left: Math.min(p.at.beat, beat),
       right: Math.max(p.at.beat, beat),

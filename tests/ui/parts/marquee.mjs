@@ -138,6 +138,61 @@ check("...on the same track", (await text(".inspector h2")) === "Drums");
   await key("l", "KeyL");
 }
 
+// From the blank area below the tracks.
+{
+  const g = await box("[data-track=guitar] .lane"),
+    from = { x: ruler.l + 40 * beat, y: g.t + g.h + 40 },
+    track = () => text(".inspector h2"),
+    done = async (at) => {
+      await mouse("mouseReleased", at.x, at.y);
+      await sleep(60);
+    };
+  await clickOn(CLIP("bass", 0));
+  await mouse("mousePressed", from.x, from.y);
+  await sleep(60);
+  check("a press below the tracks changes nothing", (await picked()) === "bass-1" && (await track()) === "Bass", await picked());
+  await done(from);
+  check("...nor does a click", (await picked()) === "bass-1" && (await track()) === "Bass", await picked());
+  let to = { x: from.x + 3 * beat, y: from.y + 8 };
+  await draw(from, to, { hold: true });
+  {
+    const b = await box(".arrangement .marquee");
+    check(
+      "a drag there draws a box, before it touches a track",
+      Math.abs(b.t - from.y) < 1.5 && Math.abs(b.h - 8) < 1.5 && Math.abs(b.w - 3 * beat) < 1.5,
+      JSON.stringify(b),
+    );
+  }
+  check("...the track stays, the clips start over", (await picked()) === "" && (await track()) === "Bass", await track());
+  await done(to);
+  to = await spot("vocal", 50);
+  await draw(from, to, { hold: true });
+  await is("up over the tracks it selects what it touches", "vocal-2 vocal-3 guitar-2");
+  await key("Escape");
+  await done(to);
+  check("Escape puts back what there was", (await picked()) === "" && (await track()) === "Bass", await picked());
+  await clickOn(CLIP("bass", 0));
+  await draw(from, await spot("guitar", 50));
+  await is("without Shift it replaces", "guitar-2");
+  await clickOn(CLIP("bass", 0));
+  await draw(from, await spot("guitar", 50), { modifiers: SHIFT });
+  await is("with Shift it adds", "bass-1 guitar-2");
+  await draw(await spot("guitar", 36, 0.8), { x: from.x + 4 * beat, y: from.y }, { hold: true });
+  {
+    const b = await box(".arrangement .marquee");
+    check("a box from a track reaches below them too", Math.abs(b.t + b.h - from.y) < 1.5, JSON.stringify(b));
+  }
+  await key("Escape");
+  await done(from);
+  const n = await count();
+  for (const clickCount of [1, 2]) {
+    await mouse("mousePressed", from.x, from.y, { clickCount });
+    await mouse("mouseReleased", from.x, from.y, { clickCount });
+  }
+  await sleep(80);
+  check("a double-click there creates no clip", (await count()) === n && (await off()));
+}
+
 // Group commands on what the box caught.
 await draw(await empty(), await spot("vocal", 50));
 await key("Delete");

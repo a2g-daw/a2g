@@ -10,6 +10,7 @@
   import Icon, { type IconName } from "./Icon.svelte";
   import Menu, { type MenuItem } from "./Menu.svelte";
   import Meter from "./Meter.svelte";
+  import { nameKey } from "./name-field";
   import { revealTrack } from "./reveal";
   import Ruler from "./Ruler.svelte";
   import {
@@ -37,6 +38,7 @@
 
   let scroller: HTMLElement;
   let viewW = $state(0);
+  let rulerDrag = $state(false);
   const zoom = $derived(Math.min(MAX_ZOOM, Math.max(1, view.zoom)));
 
   // Quarter-pixel steps keep every bar line on a whole pixel.
@@ -100,6 +102,13 @@
     y: y - scroller.getBoundingClientRect().top + scroller.scrollTop - TOP_H,
   });
 
+  /** A press on an empty place: on a lane, or below them all. */
+  function emptyDown(e: PointerEvent, track: Track | null) {
+    if (e.button !== 0) return;
+    const { clientX: x, clientY: y } = e;
+    clipMarquee.press(track, pointAt(x, y), { x, y }, e.shiftKey);
+  }
+
   /** The track at client `y`; above or below the lanes, the nearest one. */
   function trackAt(y: number) {
     const rows = [...scroller.querySelectorAll("[data-track]")];
@@ -136,7 +145,7 @@
     if (!pointer) return;
     const { x, y, shift } = pointer;
     clipDrag.move({ x, y, beat: beatAt(x) }, trackAt(y), shift);
-    clipMarquee.move(pointAt(x, y), { x, y });
+    clipMarquee.move(pointAt(x, y), { x, y }, scroller.scrollHeight - TOP_H);
     trackDrag.move(y, slotAt(y));
   }
   function release() {
@@ -189,11 +198,6 @@
     renaming = null;
     renameTrack(track, name);
   }
-  function renameKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }, track: Track) {
-    if (e.isComposing) return; // Enter is still choosing Japanese text
-    if (e.key === "Enter") rename(track, e.currentTarget.value);
-    else if (e.key === "Escape") renaming = null;
-  }
 
   let menu = $state.raw<{ x: number; y: number; label: string; items: MenuItem[] } | null>(null);
   const KINDS: TrackKind[] = ["midi", "instrument", "audio"];
@@ -229,7 +233,7 @@
 
   // Page the view along when the playhead runs out of it.
   $effect(() => {
-    if (!transport.playing || transport.scrubbing || clipDrag.clip || clipMarquee.box) return;
+    if (!transport.playing || transport.scrubbing || rulerDrag || clipDrag.clip || clipMarquee.box) return;
     const x = transport.position * ppb;
     const page = viewW - HEADER_W;
     if (x < scroller.scrollLeft || x > scroller.scrollLeft + page) scroller.scrollLeft = x;
@@ -302,7 +306,7 @@
             <Icon name="plus" size={14} />Add
           </button>
         </div>
-        <Ruler {ppb} step={view.snap ? view.snapGrid : 0} />
+        <Ruler {ppb} step={view.snap ? view.snapGrid : 0} scroller={() => scroller} inset={HEADER_W} bind:dragging={rulerDrag} />
       </div>
 
       {#each tracks as t (t.id)}
@@ -338,7 +342,7 @@
                     el.focus();
                     el.select();
                   }}
-                  onkeydown={(e) => renameKey(e, t)}
+                  onkeydown={(e) => nameKey(e, (name) => rename(t, name), () => (renaming = null))}
                   onblur={(e) => rename(t, e.currentTarget.value)}
                 />
               {:else}
@@ -356,9 +360,7 @@
             aria-label="{t.name} clips"
             onpointerdown={(e) => {
               if (e.target !== e.currentTarget) return selection.selectTrack(t.id);
-              if (e.button !== 0) return;
-              const { clientX: x, clientY: y } = e;
-              clipMarquee.press(t.id, pointAt(x, y), { x, y }, e.shiftKey);
+              emptyDown(e, t);
             }}
             ondblclick={(e) => e.target === e.currentTarget && createClip(t, beatAt(e.clientX))}
           >
@@ -368,7 +370,10 @@
           </div>
         </div>
       {/each}
-      <div class="rest"></div>
+      <div class="below">
+        <div class="rest"></div>
+        <div class="blank" role="presentation" onpointerdown={(e) => emptyDown(e, null)}></div>
+      </div>
       {#if clipMarquee.box}
         <div
           class="marquee"
@@ -651,7 +656,12 @@
   .lane.silent :global(.clip:not(.selected) .name) {
     color: var(--text-dim);
   }
-  .rest {
+  .below {
+    position: relative;
+    display: flex;
+    flex: 1;
+  }
+  .blank {
     flex: 1;
   }
 

@@ -21,6 +21,7 @@
   let grid = $state<HTMLDivElement>();
   let viewW = $state(0);
   let viewH = $state(0);
+  let rulerDrag = $state(false);
   const pageW = $derived(viewW - KEYS_W); // the visible part of the grid
   const pageH = $derived(viewH - RULER_H - VELOCITY_H);
 
@@ -168,7 +169,7 @@
   });
 
   $effect(() => {
-    if (!scroller || !transport.playing || transport.scrubbing || history.busy) return;
+    if (!scroller || !transport.playing || transport.scrubbing || rulerDrag || history.busy) return;
     const x = transport.position * ppb;
     if (x < scroller.scrollLeft || x > scroller.scrollLeft + pageW) scroller.scrollLeft = x;
   });
@@ -304,7 +305,7 @@
     <div class="inner" style="width:{KEYS_W + TOTAL_BEATS * ppb}px">
       <div class="top">
         <div class="corner"></div>
-        <Ruler {ppb} step={view.grid} compact />
+        <Ruler {ppb} step={view.grid} scroller={() => scroller} inset={KEYS_W} compact bind:dragging={rulerDrag} />
       </div>
 
       <div class="body" style="height:{pitches.length * rowH}px">

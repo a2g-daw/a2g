@@ -221,6 +221,34 @@ await sleep(2000);
   await shot(`${out}-marker-rename.png`);
   await key("Escape");
 }
+// A marker held at the right edge while the view scrolls, and a box from below the tracks.
+await send("Page.navigate", { url: appUrl });
+await sleep(2000);
+{
+  const g = await box("[data-track=guitar] .lane"),
+    to = await box("[data-track=pad] .lane"),
+    bt = g.w / 64;
+  await press(g.l + 40 * bt, g.t + g.h + 40);
+  await mouse("mouseMoved", g.l + 45 * bt, g.y);
+  await mouse("mouseMoved", g.l + 60 * bt, to.y);
+  await sleep(80);
+  await shot(`${out}-marquee-below.png`);
+  await mouse("mouseReleased", g.l + 60 * bt, to.y);
+  for (let i = 0; i < 3; i++) await clickOn('.bar [aria-label="Zoom in"]');
+  await ev("document.querySelector('.arrangement').scrollLeft=0");
+  await sleep(100);
+  const q = await box(".arrangement .ruler");
+  await click(q.l + (6 * q.w) / 64, q.y);
+  await key("M", "KeyM", 8);
+  const m = await box(".arrangement .marker");
+  await press(m.x, m.y);
+  await mouse("mouseMoved", 1200, m.y);
+  await mouse("mouseMoved", 1674, m.y, { modifiers: 8 });
+  await sleep(900);
+  await shot(`${out}-marker-scroll.png`);
+  await key("Escape");
+  await mouse("mouseReleased", 1674, m.y);
+}
 // The toolbar with every command available: notes selected and copied, one edit done and one undone.
 await send("Emulation.setDeviceMetricsOverride", {
   width: 1680,
