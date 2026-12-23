@@ -22,17 +22,16 @@ export function schemaError(value: unknown, schema: Json, root = schema, path = 
   const inside = (key: string) => (path ? `${path}.${key}` : key);
   const number = value as number;
 
+  // First, because the other rules assume the type.
+  const type = schema.type === undefined ? undefined : TYPES[schema.type as string];
+  if (type && !type.test(value)) return `${here} must be ${type.noun}`;
+
   for (const [keyword, rule] of Object.entries(schema)) {
     let error: string | null = null;
     switch (keyword) {
       case "$ref": {
         const target = (rule as string).split("/").slice(1).reduce((s, key) => s[key] as Json, root);
         error = schemaError(value, target, root, path);
-        break;
-      }
-      case "type": {
-        const { noun, test } = TYPES[rule as string];
-        if (!test(value)) return `${here} must be ${noun}`; // the other rules assume the type
         break;
       }
       case "const":
@@ -86,6 +85,9 @@ export function schemaError(value: unknown, schema: Json, root = schema, path = 
       case "description":
       case "title":
         break; // these say nothing about validity
+      case "type":
+        if (!type) throw new Error(`Unsupported type: ${rule}`);
+        break; // checked above
       default:
         throw new Error(`Unsupported schema keyword: ${keyword}`);
     }

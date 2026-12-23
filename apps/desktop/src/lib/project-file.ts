@@ -5,6 +5,7 @@
    holds, or throws a FileError that says what is wrong. */
 
 import schema from "../../../../packages/project-format/schema/project.schema.json";
+import { FileError, migrate } from "../../../../packages/project-format/src/migrations";
 import { schemaError } from "./json-schema";
 import { PALETTE } from "./palette";
 import { BEATS_PER_BAR, Clip, master, timeline, TOTAL_BEATS, Track, tracks, transport } from "./state.svelte";
@@ -24,7 +25,7 @@ export const DEFAULT_METRONOME = schema.properties.metronome.properties.enabled.
 export const DEFAULT_SAMPLE_RATE = 44100;
 const ROUNDING = 1e-6; // beats that two edges may differ by and still meet
 
-export class FileError extends Error {}
+export { FileError };
 
 /** Free-form details about the file, kept as they are. */
 export interface Meta {
@@ -33,7 +34,7 @@ export interface Meta {
   title?: string;
 }
 
-/** A project file after its schema check. */
+/** A project file of the current version, after its schema check. */
 interface ProjectFile {
   format: "a2g";
   loop?: { duration: number; enabled: boolean; start: number };
@@ -149,17 +150,6 @@ export function serializeProject(meta: Meta, sampleRate: number, view?: ViewFile
 
 /* ---- Reading ---- */
 
-/** Refuses a file from a newer format than this app knows. */
-function checkVersion(version: unknown) {
-  const parts = /^(\d+)\.(\d+)\.\d+$/.exec(String(version));
-  if (!parts) return; // the schema check says what is wrong
-  const [major, minor] = parts.slice(1).map(Number);
-  const [ourMajor, ourMinor] = FORMAT_VERSION.split(".").map(Number);
-  if (major > ourMajor || (major === ourMajor && minor > ourMinor)) {
-    throw new FileError(`it uses format ${version}, and this version of A2G reads up to ${FORMAT_VERSION}`);
-  }
-}
-
 function checkUnique(what: string, values: (string | number)[]) {
   const twice = values.find((v, i) => values.indexOf(v) !== i);
   if (twice !== undefined) throw new FileError(`${what} ${twice} is used twice`);
@@ -211,10 +201,10 @@ export function parseProject(text: string): LoadedProject {
   }
   const head = data as { format?: unknown; version?: unknown } | null;
   if (head?.format !== "a2g") throw new FileError("it is not an A2G project");
-  checkVersion(head.version);
-  const error = schemaError(data, schema);
+  const current = migrate(data as Record<string, unknown>, FORMAT_VERSION);
+  const error = schemaError(current, schema);
   if (error) throw new FileError(error);
-  const file = data as ProjectFile;
+  const file = current as unknown as ProjectFile;
   checkSupported(file);
 
   const { loop, markers = [], meta = {}, musical } = file;

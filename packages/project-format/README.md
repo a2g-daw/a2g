@@ -6,8 +6,51 @@ The `.a2g` project format — the heart of A2G.
   the engine, the CLI, and the MCP server all validate against it.
 - A project file is plain JSON with deterministic formatting (stable key
   order, one element per block) so version-control diffs stay readable.
-- Schema versions follow semver. Breaking changes bump the major version
-  and ship with a migration in `tools/cli`.
+- `src/migrations.ts` brings files of earlier versions up to the current one.
+- `fixtures/` holds one project per version, to prove that it does.
+- Schema versions follow semver, with the promise below.
+
+## Compatibility
+
+A project must outlive the version of A2G that made it.
+
+1. **Old files always open.** A `.a2g` file written by any released version opens
+   in every later version. It is upgraded in explicit steps, one version at a time
+   (0.1 → 0.2 → … → current), and nothing in it is silently dropped.
+2. **New files in old apps fail loudly.** An app refuses a file from a newer version
+   than it knows and says why. It never loads part of one, and the project that is
+   open stays as it was.
+3. **Nothing is removed quietly.** A field goes in three stages: it is deprecated,
+   still read and documented as such; a migration carries its data somewhere safe;
+   and only then, at a major version, is it removed from the schema.
+4. **From when.** The promise starts with the first public release. The development
+   versions, 0.1.0 to 0.6.0, are covered by the same steps and fixtures.
+
+What follows from this:
+
+- Opening a file does not change it on disk. Saving writes the current version, and
+  after that older apps refuse it, by rule 2.
+- A file is upgraded first and then checked against the current schema.
+- **A default never just changes.** A file that leaves a field out relies on it, so a
+  new default needs a new version whose step writes the old value into older files.
+- **A rule never just gets stricter**, for the same reason: narrowing a range or an
+  `enum`, or making a field required, needs a step that makes older files fit.
+- Patch versions never change which files are valid.
+
+### Changing the format
+
+1. Edit the schema and the version in its `$id`.
+2. Add a step at the end of `src/migrations.ts`, even if it has nothing to do. Never
+   edit a released step.
+3. Save a project with the new build and add it as `fixtures/<version>.a2g`. It should
+   use what the version added. Never edit or replace an existing fixture.
+4. Add a row to the table below, and run the checks.
+
+### Fixtures
+
+All six are the same short song, each adding what its version could express. 0.1.0 is
+written by hand, since no app ever saved that version. The others were saved by the app
+as it was at that version, each starting from the fixture before it.
 
 ## Versions
 
@@ -18,11 +61,9 @@ The `.a2g` project format — the heart of A2G.
 | 0.4.0 | Adds the optional `metronome`. Older files are still valid. |
 | 0.3.0 | Adds the optional `height`, `muted`, `solo` and `armed` on tracks, and `master`. Older files are still valid. |
 | 0.2.0 | Adds the optional `markers` and `loop`. Every 0.1.0 file is still valid. |
-| 0.1.0 | First version. |
+| 0.1.0 | First version. Track volume was first limited to 1, and raised to 2 without a new version. |
 
-New optional fields bump the minor version. A reader accepts files up to its
-own version and refuses newer ones, because it would drop what it does not know.
-The current version is the last part of the schema's `$id`.
+New optional fields bump the minor version. The current version is the last part of the schema's `$id`.
 
 ## Mixer, track and metronome state
 
