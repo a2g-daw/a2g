@@ -464,7 +464,7 @@ class PreviewSound implements SoundEngine {
     }
   }
 
-  /* ---- For drive.mjs, on the dev server only ---- */
+  /* ---- For tests/ui, on the dev server only ---- */
 
   #log: ((event: SoundEvent) => void) | null = null;
   /** What the scheduler has done and what comes out, as plain data. */

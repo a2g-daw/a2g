@@ -1,0 +1,8 @@
+extends: default
+page:
+  margin: [14mm, 18mm, 16mm, 18mm]
+base:
+  font-size: 9.5
+heading:
+  # Keeps a heading on the same page as the start of what follows it.
+  min-height-after: 45

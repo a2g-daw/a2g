@@ -1,0 +1,23 @@
+= The mixer
+
+.The mixer during playback
+image::mixer.png[The mixer]
+
+There is a strip for each track, in the order of the arrangement, and one for *Stereo
+Out*, which everything passes through.
+
+Fader:: Sets the level, up to +6 dB. Hold kbd:[Shift] for fine control, and double-click
+for 0 dB.
+Pan:: Drag the knob up or down. Double-click to centre it.
+M, S and arm:: The same switches as in the arrangement. Stereo Out has only mute.
+
+Stereo Out starts at −3.1 dB, which leaves some headroom.
+
+With the keyboard focus on a fader or knob, the arrow keys change it. kbd:[Page Up] and
+kbd:[Page Down] take larger steps, and kbd:[Home] and kbd:[End] go to the limits.
+
+The inspector has the volume and pan of the selected track as well.
+
+IMPORTANT: The meters are worked out from the clips and the mixer settings, not measured
+from sound. They also move for audio tracks, which are silent for now. Do not judge
+levels by them.

@@ -1,0 +1,42 @@
+= A2G Manual
+:doctype: book
+:toc: left
+:toclevels: 2
+:sectanchors:
+:experimental:
+:data-uri:
+:imagesdir: images
+:table-caption!:
+:figure-caption!:
+:pdf-page-size: A4
+
+[preface]
+== About this manual
+
+This manual describes A2G as it is today: a **pre-alpha preview of the editing
+interface** and of the `.a2g` project format, which is at version {format-version}.
+
+What works: arranging clips, editing notes, mixing levels, undo, and saving and
+opening projects.
+
+What does not exist yet:
+
+* **The audio engine.** MIDI and instrument tracks play through simple built-in
+preview sounds, so that you can hear what you edit. Audio tracks are silent.
+* **Recording.** The Record button and the record-arm switches can be set, but
+nothing is recorded.
+* **Plugins, inserts, sends and input routing.** The inspector shows where they will be.
+* **Audio import and export.**
+* **An installable app.** The preview runs in a web browser.
+
+include::manual/getting-started.adoc[leveloffset=+1]
+
+include::manual/arrangement.adoc[leveloffset=+1]
+
+include::manual/piano-roll.adoc[leveloffset=+1]
+
+include::manual/mixer.adoc[leveloffset=+1]
+
+include::manual/files.adoc[leveloffset=+1]
+
+include::manual/shortcuts.adoc[leveloffset=+1]

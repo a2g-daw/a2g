@@ -3,7 +3,7 @@
    with, which are the last ones used in a new project. */
 
 import schema from "../../../../packages/project-format/schema/project.schema.json";
-import { schemaError } from "./json-schema";
+import { schemaError } from "../../../../packages/project-format/src/json-schema";
 import { rollPlace, selection, transport, view } from "./state.svelte";
 
 export interface ViewFile {

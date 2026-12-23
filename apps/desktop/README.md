@@ -16,5 +16,7 @@ pnpm --filter @a2g/desktop dev
 Then open http://localhost:8322 (the dev server also binds the LAN /
 tailnet interface, so it can be checked from a phone browser). The port
 is deliberately not Vite's default 5173, which other projects use.
-Playback in this preview is visual only; the real engine connects over
-IPC later.
+MIDI and instrument tracks play through a simple WebAudio preview sound;
+audio tracks are silent. The real engine connects over IPC later.
+
+The checks in [`tests/ui`](../../tests/ui) drive this preview in a browser.

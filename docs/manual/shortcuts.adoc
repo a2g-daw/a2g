@@ -1,0 +1,6 @@
+= Keyboard shortcuts
+
+The Ctrl combinations, kbd:[Ctrl+Y] among them, also work on a Mac. While you type a name, only Open and Save are
+active.
+
+include::../build/shortcuts.adoc[]

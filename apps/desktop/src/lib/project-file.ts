@@ -6,7 +6,7 @@
 
 import schema from "../../../../packages/project-format/schema/project.schema.json";
 import { FileError, migrate } from "../../../../packages/project-format/src/migrations";
-import { schemaError } from "./json-schema";
+import { schemaError } from "../../../../packages/project-format/src/json-schema";
 import { PALETTE } from "./palette";
 import { BEATS_PER_BAR, Clip, master, timeline, TOTAL_BEATS, Track, tracks, transport } from "./state.svelte";
 import type { Marker, TrackKind } from "./state.svelte";
@@ -82,6 +82,8 @@ export interface LoadedProject {
   tempo: number;
   sampleRate: number;
   meta: Meta;
+  /** The file's own format was older, so saving it will be an upgrade. */
+  upgraded: boolean;
 }
 
 /* ---- Writing ---- */
@@ -235,5 +237,6 @@ export function parseProject(text: string): LoadedProject {
     tempo: musical.tempo,
     sampleRate: musical.sampleRate ?? DEFAULT_SAMPLE_RATE,
     meta,
+    upgraded: current !== data,
   };
 }

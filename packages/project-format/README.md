@@ -7,8 +7,25 @@ The `.a2g` project format — the heart of A2G.
 - A project file is plain JSON with deterministic formatting (stable key
   order, one element per block) so version-control diffs stay readable.
 - `src/migrations.ts` brings files of earlier versions up to the current one.
-- `fixtures/` holds one project per version, to prove that it does.
-- Schema versions follow semver, with the promise below.
+- `src/json-schema.ts` checks a project against the schema and says what is wrong.
+- `fixtures/` holds one project per version, and `test/` proves that all of them still
+  open with nothing lost. `scripts/ci.sh` runs it, or run it alone with
+  `pnpm --filter @a2g/project-format test`.
+
+## Versioning
+
+The format follows **semantic versioning**:
+
+| Change | Version | Examples |
+| --- | --- | --- |
+| **Additive change** | **minor** | A new optional field |
+| **Fix** | **patch** | A clearer description; never a change in which files are valid |
+| **Breaking change** | **major** | Removing or renaming a field, or changing what one means |
+
+An app reads every version up to its own minor version. A file with a newer minor
+version is refused too, because an older app would lose what it does not know.
+
+Before 1.0.0 the same rule applies, and no breaking change has been made so far.
 
 ## Compatibility
 
@@ -44,7 +61,9 @@ What follows from this:
    edit a released step.
 3. Save a project with the new build and add it as `fixtures/<version>.a2g`. It should
    use what the version added. Never edit or replace an existing fixture.
-4. Add a row to the table below, and run the checks.
+4. Freeze it: in `fixtures/`, run `shasum -a 256 <version>.a2g >> SHA256SUMS`. The
+   checks fail if a fixture no longer matches.
+5. Add a row to the table below, update `docs/examples/one-note.a2g`, and run the checks.
 
 ### Fixtures
 
@@ -63,7 +82,7 @@ as it was at that version, each starting from the fixture before it.
 | 0.2.0 | Adds the optional `markers` and `loop`. Every 0.1.0 file is still valid. |
 | 0.1.0 | First version. Track volume was first limited to 1, and raised to 2 without a new version. |
 
-New optional fields bump the minor version. The current version is the last part of the schema's `$id`.
+The current version is the last part of the schema's `$id`.
 
 ## Mixer, track and metronome state
 

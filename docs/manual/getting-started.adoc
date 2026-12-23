@@ -1,0 +1,57 @@
+= Getting started
+
+== Starting the preview
+
+You need https://nodejs.org[Node.js] 22.18 or later and https://pnpm.io[pnpm]. In the
+folder of the A2G source code:
+
+----
+pnpm install
+pnpm --filter @a2g/desktop dev
+----
+
+Then open http://localhost:8322 in a browser. A2G has been checked in Google Chrome on
+a Mac; other browsers may work but have not been tested.
+
+NOTE: The preview is also reachable from other devices on your network while it is
+running. To allow only your own computer, add `--host 127.0.0.1` to the second command.
+
+== The window
+
+.The demo project
+image::arrangement.png[The A2G window]
+
+A2G opens with a demo project. From top to bottom:
+
+Transport:: Playback, loop, marker and metronome buttons, the playhead's position, and
+the tempo.
+Toolbar:: The editing commands. A command that cannot run now is dimmed, and its
+tooltip says why.
+Inspector:: On the left. The selected track and clip.
+Arrangement:: Tracks, and their clips along the timeline.
+Lower panel:: The *Mixer* and *Piano Roll* tabs. Drag its top edge to resize it, and
+double-click the edge to reset it.
+Status bar:: The file name, with a dot if there are unsaved edits, some useful keys,
+and messages.
+
+== Playback
+
+* kbd:[Space] plays and pauses. Editing works during playback.
+* *Stop* stops. Press it again to return to the start.
+* *Return to start* moves the playhead to bar 1.
+* *Metronome*, or kbd:[C], clicks and flashes on each beat.
+* Drag the tempo up or down to set it, from 40 to 240 BPM. Double-click it for 120.
+
+The time signature is 4/4 and a project is 16 bars long. Both are limits of the preview.
+
+The top right corner shows the state of the sound. "Preview sound" means that you hear
+the built-in voices. A track's voice follows from its name and kind, and the inspector
+shows which one it is: *Kit*, *Bass*, *Pad*, *Keys* or *Lead*.
+
+== Undo
+
+kbd:[Cmd+Z] undoes and kbd:[Cmd+Shift+Z] redoes, up to 100 steps. On Windows, use
+kbd:[Ctrl] instead of kbd:[Cmd], here and in the rest of this manual.
+
+Everything that belongs to the music can be undone. Zooming, scrolling and moving the
+playhead are not edits and are left alone.

@@ -120,7 +120,7 @@
     if (isTyping(e) || e.altKey || !(e.metaKey || e.ctrlKey)) return;
     const k = e.key.toLowerCase();
     if (k === "z" && !e.shiftKey) run(commands.undo);
-    else if (k === "z" || (k === "y" && e.ctrlKey)) run(commands.redo);
+    else if (k === "z" || (k === "y" && e.ctrlKey && !e.shiftKey)) run(commands.redo);
     else if (e.shiftKey) return;
     else if (k === "a" && editingNotes()) run(commands.selectAll);
     else if (k === "c") run(commands.copy);

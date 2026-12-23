@@ -7,6 +7,7 @@ import {
   DEFAULT_METRONOME,
   DEFAULT_SAMPLE_RATE,
   FileError,
+  FORMAT_VERSION,
   parseProject,
   serializeProject,
 } from "./project-file";
@@ -27,7 +28,7 @@ import { applyView, storedView, takeView } from "./view-store";
 
 const UNTITLED = "untitled.a2g";
 const NEW_META: Meta = { createdWith: "A2G" };
-const ERROR_MS = 10_000;
+const LONG_MS = 10_000; // for messages that take a while to read
 
 type Answer = "save" | "discard" | "cancel";
 
@@ -74,6 +75,8 @@ class Project {
   /** The project without its view, because looking around is not an edit. */
   #text = $derived(serializeProject(this.#meta, this.sampleRate));
   #saved = $state.raw("");
+  /** Opened from an older format, and not saved in the current one yet. */
+  #upgraded = false;
 
   constructor() {
     this.#saved = this.#text;
@@ -87,7 +90,11 @@ class Project {
     if (history.busy) return;
     download(this.fileName, serializeProject(this.#meta, this.sampleRate, takeView()));
     this.#saved = this.#text;
-    notice.show(`Saved ${this.fileName}`);
+    if (this.#upgraded) {
+      const now = `Saved ${this.fileName} in the current format (${FORMAT_VERSION})`;
+      notice.show(`${now}. Older versions of A2G can no longer open it.`, LONG_MS);
+    } else notice.show(`Saved ${this.fileName}`);
+    this.#upgraded = false;
   }
 
   async open() {
@@ -100,7 +107,7 @@ class Project {
     } catch (e) {
       const reason = e instanceof FileError ? e.message : "the file could not be read";
       if (!(e instanceof FileError)) console.warn(e);
-      return notice.show(`Cannot open ${file.name}: ${reason}`, ERROR_MS);
+      return notice.show(`Cannot open ${file.name}: ${reason}`, LONG_MS);
     }
     if (!(await this.#mayReplace())) return;
     this.#replace(loaded, `${file.name.replace(/\.[^.]*$/, "")}.a2g`, true);
@@ -120,6 +127,7 @@ class Project {
         tempo: DEFAULT_TEMPO,
         sampleRate: DEFAULT_SAMPLE_RATE,
         meta: NEW_META,
+        upgraded: false,
       },
       UNTITLED,
       false,
@@ -154,6 +162,7 @@ class Project {
     selection.deselectClip();
     if (clip) selection.selectClip(track, clip);
     this.#meta = next.meta;
+    this.#upgraded = next.upgraded;
     this.sampleRate = next.sampleRate;
     this.fileName = fileName;
     this.#saved = this.#text;

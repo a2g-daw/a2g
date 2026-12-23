@@ -1,7 +1,48 @@
 #!/usr/bin/env bash
 # A2G local CI. GitHub Actions stays minimal by design; this script is
 # the source of truth for "does it build and pass".
+#
+# Needs Node 22.18 or later, Google Chrome and `pnpm install`. The manual is
+# built too if Asciidoctor is installed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "ci: scaffold only — build/test steps land with Phase 0."
+# Homebrew's folders are not on the PATH of every shell that runs this.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+if ! command -v node >/dev/null; then
+  echo "ci: Node was not found" >&2
+  exit 1
+fi
+if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 18) ? 0 : 1)'; then
+  echo "ci: Node 22.18 or later is needed; this is $(node -v)" >&2
+  exit 1
+fi
+
+step() { printf '\nci: %s\n' "$1"; }
+
+step "project format: fixtures and migrations"
+node --test packages/project-format/test/format.test.mjs
+
+step "UI checks"
+node tests/ui/run.mjs
+
+step "production build"
+cd apps/desktop
+node node_modules/typescript/bin/tsc --noEmit
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+node node_modules/vite/bin/vite.js build 2>&1 | tee "$log"
+if grep -qiE 'warn|deprecat' "$log"; then
+  echo "ci: the build has warnings" >&2
+  exit 1
+fi
+cd ../..
+
+step "manual"
+if command -v asciidoctor >/dev/null && command -v asciidoctor-pdf >/dev/null; then
+  bash scripts/docs.sh
+else
+  echo "ci: SKIPPED, because Asciidoctor is not installed (see scripts/docs.sh)"
+fi
+
+printf '\nci: all passed\n'

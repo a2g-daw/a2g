@@ -1,0 +1,40 @@
+= The piano roll
+
+.The piano roll with a note selected
+image::piano-roll.png[The piano roll]
+
+Double-click a MIDI or instrument clip to open it here, or choose the *Piano Roll* tab.
+The keys run from C1 to C7, where C4 is middle C. Clips of the same track are shown side
+by side, and the selected one is brighter.
+
+== Notes
+
+* Double-click inside the clip to add a note, one grid step long.
+* Drag a note to move it. Drag its right edge to change its length.
+* Hold kbd:[Shift] while dragging to ignore the grid.
+* Click a note to select it. kbd:[Shift]-click adds it to the selection or removes it.
+* Drag across an empty place to select every note in the box.
+* kbd:[Delete] removes the selected notes.
+
+The piano roll has a grid of its own, separate from the arrangement's.
+
+== Velocity
+
+The lane at the bottom has one bar for each note. Drag a bar to set the velocity, from
+1 to 127. If several notes are selected, they change together.
+
+== Quantize
+
+kbd:[Q] moves the start of the selected notes to the nearest grid line. With no notes
+selected, it does so for the whole clip.
+
+== Copying notes
+
+Copy, Paste, Duplicate and Delete act on notes after you have clicked in the piano roll,
+and on the clip after you have clicked in the arrangement. Notes are pasted at the
+playhead, which must be inside the clip.
+
+== Zoom
+
+kbd:[G] and kbd:[H] zoom in time, and with kbd:[Shift] in pitch. kbd:[F] fits the clip.
+Scrolling with kbd:[Cmd] held down zooms in time, and with kbd:[Cmd+Shift] in pitch.

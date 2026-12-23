@@ -1,0 +1,47 @@
+= The arrangement
+
+== The ruler
+
+* Click to move the playhead, or drag its handle.
+* Drag along the ruler to set the loop. Drag either edge of the loop to change it, and
+double-click to clear it. kbd:[L] turns it on and off.
+* kbd:[Shift+M] adds a numbered marker at the playhead. Click a marker with kbd:[Option]
+(kbd:[Alt] on Windows) held down to delete it.
+* When the ruler has the keyboard focus, the left and right arrow keys move the playhead
+by a beat, or with kbd:[Shift] by a bar.
+
+== Snap and grid
+
+With *Snap* on, clips and the loop follow the grid, which can be 1/4, 1/8, 1/16 or 1/32.
+Hold kbd:[Shift] while dragging to move freely.
+
+== Tracks
+
+There are three kinds: *MIDI* and *Instrument* tracks hold notes, and *Audio* tracks
+hold audio clips.
+
+* *Add* creates a track below the selected one.
+* Double-click a name to change it.
+* Drag a track's header to move it up or down.
+* Drag the bottom edge of a header to change the height. Double-click the edge to reset it.
+* Right-click a header to rename, duplicate or delete the track. A project always keeps
+at least one track.
+* *M* mutes, *S* solos, and the round button arms for recording. Arming has no effect yet.
+
+== Clips
+
+* Double-click an empty place on a MIDI or instrument track to create a clip of 4 bars, or
+as long as there is room for.
+* Drag a clip to move it, also to another track that can hold it. Drag its left or right
+edge to trim it.
+* Double-click a clip to open it in the piano roll.
+* kbd:[Escape] during a drag puts everything back.
+
+Clips on a track never overlap. A clip stops at its neighbour.
+Copy, Paste, Duplicate, Delete and Split act on the selected clip. Paste and Split use
+the playhead.
+
+== Zoom
+
+kbd:[G] and kbd:[H] zoom out and in, and kbd:[F] fits the project in the window. You can
+also scroll with kbd:[Cmd] held down.

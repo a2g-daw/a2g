@@ -1,0 +1,52 @@
+= Saving and the .a2g format
+
+== Saving and opening
+
+The *File* menu has *New*, *Open* and *Save*.
+
+* kbd:[Cmd+S] saves. In this preview the browser downloads the project as an `.a2g` file,
+so each save makes a new file in your downloads folder. Nothing is saved automatically.
+* kbd:[Cmd+O] opens a file from your computer. Nothing is uploaded.
+* A dot next to the file name means that there are unsaved edits. A2G asks before it
+replaces such a project.
+
+A project opens the way you left it: the mixer, mute and solo, the loop, markers,
+the playhead, and also the zoom, the scroll position and the open clip.
+
+Selected notes, the clipboard and the undo history are not in the file.
+
+WARNING: Reloading the page goes back to the demo project. Save first.
+
+== Text you can read
+
+An `.a2g` file is plain JSON. This is a complete project with one note:
+
+[source,json]
+----
+include::../examples/one-note.a2g[]
+----
+
+Positions and lengths are in beats, so a change of tempo does not touch the notes. The
+same project is always written in the same way, with one property on each line. A
+version-control system such as Git can therefore show what changed between two versions.
+
+The full description is in `packages/project-format` in the source code: a JSON Schema,
+and a README that explains each field.
+
+== Older and newer versions
+
+* **Old files always open.** A2G upgrades them step by step to the current format.
+* Opening a file does not change it. **Saving writes the current format**, and older
+versions of A2G can then no longer open it. The status bar says so when it happens. Keep
+a copy of the original if you still need the older version.
+* **A file from a newer version is refused** with the reason. It is never opened in part,
+and the project you have open stays as it was.
+
+This promise starts with the first public release. The development versions since 0.1.0
+are already held to it.
+
+== If a file does not open
+
+The message in the status bar says what is wrong, for instance which value is not
+allowed. As the file is text, you can correct it in a text editor. Time signatures other
+than 4/4 and projects longer than 16 bars are not supported yet.
