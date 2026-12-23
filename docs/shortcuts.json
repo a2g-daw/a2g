@@ -28,6 +28,7 @@
       { "press": ["Mod+V"], "does": "Paste at the playhead" },
       { "press": ["Mod+D"], "does": "Duplicate the selected clips or notes" },
       { "press": ["Delete", "Backspace"], "does": "Delete the selected clips or notes" },
+      { "press": ["Mod+A"], "does": "Select all clips, or in the piano roll all notes in the clip" },
       { "press": ["Mod+E"], "does": "Split the selected clip at the playhead" },
       { "press": ["Escape"], "does": "Cancel a drag, or deselect all notes" }
     ]
@@ -35,7 +36,6 @@
   {
     "title": "Piano roll",
     "keys": [
-      { "press": ["Mod+A"], "does": "Select all notes in the clip" },
       { "press": ["Q"], "does": "Quantize the selected notes, or the whole clip" },
       { "press": ["Shift+G"], "does": "Zoom out in pitch" },
       { "press": ["Shift+H"], "does": "Zoom in in pitch" }

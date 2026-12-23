@@ -3,6 +3,7 @@
   import { AutoScroll, pull } from "./auto-scroll";
   import { clipDrag } from "./clip-drag.svelte";
   import { createClip } from "./clip-edit";
+  import { clipMarquee } from "./clip-marquee.svelte";
   import ClipView from "./ClipView.svelte";
   import Grids from "./Grids.svelte";
   import { history } from "./history.svelte";
@@ -93,6 +94,12 @@
   const beatAt = (x: number) =>
     (x - scroller.getBoundingClientRect().left + scroller.scrollLeft - HEADER_W) / ppb;
 
+  /** A place on the timeline, in beats and in pixels below the top of the first lane. */
+  const pointAt = (x: number, y: number) => ({
+    beat: beatAt(x),
+    y: y - scroller.getBoundingClientRect().top + scroller.scrollTop - TOP_H,
+  });
+
   /** The track at client `y`; above or below the lanes, the nearest one. */
   function trackAt(y: number) {
     const rows = [...scroller.querySelectorAll("[data-track]")];
@@ -129,20 +136,22 @@
     if (!pointer) return;
     const { x, y, shift } = pointer;
     clipDrag.move({ x, y, beat: beatAt(x) }, trackAt(y), shift);
+    clipMarquee.move(pointAt(x, y), { x, y });
     trackDrag.move(y, slotAt(y));
   }
   function release() {
     pointer = null;
     auto.stop();
     clipDrag.release();
+    clipMarquee.release();
     trackDrag.release();
   }
   const reordering = $derived(trackDrag.track !== null && trackDrag.grip === "order");
   const auto = new AutoScroll(
     () => {
-      if (!pointer || !(clipDrag.clip || reordering)) return { x: 0, y: 0 };
+      if (!pointer || !(clipDrag.clip || clipMarquee.box || reordering)) return { x: 0, y: 0 };
       const { left, top } = scroller.getBoundingClientRect();
-      const upDown = reordering || clipDrag.grip === "move";
+      const upDown = !clipDrag.clip || clipDrag.grip === "move";
       return {
         x: reordering ? 0 : pull(pointer.x, pointer.fromX, left + HEADER_W, left + viewW),
         y: upDown ? pull(pointer.y, pointer.fromY, top + TOP_H, top + scroller.clientHeight) : 0,
@@ -220,7 +229,7 @@
 
   // Page the view along when the playhead runs out of it.
   $effect(() => {
-    if (!transport.playing || transport.scrubbing || clipDrag.clip) return;
+    if (!transport.playing || transport.scrubbing || clipDrag.clip || clipMarquee.box) return;
     const x = transport.position * ppb;
     const page = viewW - HEADER_W;
     if (x < scroller.scrollLeft || x > scroller.scrollLeft + page) scroller.scrollLeft = x;
@@ -346,10 +355,10 @@
             role="group"
             aria-label="{t.name} clips"
             onpointerdown={(e) => {
-              const empty = e.target === e.currentTarget;
-              if (empty && e.shiftKey) return; // a missed Shift-click loses nothing
-              selection.selectTrack(t.id);
-              if (empty) selection.deselectClip();
+              if (e.target !== e.currentTarget) return selection.selectTrack(t.id);
+              if (e.button !== 0) return;
+              const { clientX: x, clientY: y } = e;
+              clipMarquee.press(t.id, pointAt(x, y), { x, y }, e.shiftKey);
             }}
             ondblclick={(e) => e.target === e.currentTarget && createClip(t, beatAt(e.clientX))}
           >
@@ -360,6 +369,14 @@
         </div>
       {/each}
       <div class="rest"></div>
+      {#if clipMarquee.box}
+        <div
+          class="marquee"
+          style="left:{HEADER_W + clipMarquee.box.left * ppb}px; top:{TOP_H + clipMarquee.box.top}px;
+                 width:{(clipMarquee.box.right - clipMarquee.box.left) * ppb}px;
+                 height:{clipMarquee.box.bottom - clipMarquee.box.top}px"
+        ></div>
+      {/if}
       {#if dropY !== null}
         <div class="drop" style="top:{dropY}px"></div>
       {/if}
@@ -530,6 +547,13 @@
   .size:hover,
   .sizing .selected .size {
     background: linear-gradient(transparent 4px, var(--c) 4px);
+  }
+  .marquee {
+    position: absolute;
+    z-index: 2;
+    border: 1px solid var(--playhead);
+    background: rgb(255 255 255 / 0.08);
+    pointer-events: none;
   }
   .drop {
     position: absolute;

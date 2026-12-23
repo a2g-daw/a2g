@@ -5,8 +5,8 @@
 * Click to move the playhead, or drag its handle.
 * Drag along the ruler to set the loop. Drag either edge of the loop to change it, and
 double-click to clear it. kbd:[L] turns it on and off.
-* kbd:[Shift+M] adds a numbered marker at the playhead. Click a marker with kbd:[Option]
-(kbd:[Alt] on Windows) held down to delete it.
+* kbd:[Shift+M] adds a numbered marker at the playhead. Click a marker to go to it, drag
+it to move it, and click it with kbd:[Option] (kbd:[Alt] on Windows) held down to delete it.
 * When the ruler has the keyboard focus, the left and right arrow keys move the playhead
 by a beat, or with kbd:[Shift] by a bar.
 
@@ -43,8 +43,12 @@ use the playhead.
 
 == Several clips at once
 
-kbd:[Shift]-click adds a clip to the selection or takes it out, on any track. A plain
-click selects one clip again.
+Drag from an empty place on a track to draw a box, which selects every clip that it
+touches. With kbd:[Shift] held down it adds them to the selection. kbd:[Escape] during the
+drag leaves the selection as it was.
+
+kbd:[Shift]-click adds a clip to the selection or takes it out, on any track. kbd:[Cmd+A]
+selects all clips. A plain click selects one clip again.
 
 * Drag any selected clip to move them all, by the same distance and the same number of
 tracks. If one of them cannot go there, all of them stay where they were, and a note at

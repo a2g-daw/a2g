@@ -262,6 +262,7 @@ const rollHead = async (b) => {
   const q = await box(".roll .ruler");
   await click(q.l + b * 40, q.y);
 };
+await clickOn(".tabs button:nth-child(2)"); // work in the piano roll
 await cmd("a");
 let s = (await all()).filter((n) => n.sel);
 check("select all takes the open clip only", s.length === 36 && s.every((n) => n.b < 16), s.length);

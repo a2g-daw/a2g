@@ -14,6 +14,7 @@ by side, and the selected one is brighter.
 * Hold kbd:[Shift] while dragging to ignore the grid.
 * Click a note to select it. kbd:[Shift]-click adds it to the selection or removes it.
 * Drag across an empty place to select every note in the box.
+* kbd:[Cmd+A] selects all notes in the clip, after you have clicked in the piano roll.
 * kbd:[Delete] removes the selected notes.
 
 The piano roll has a grid of its own, separate from the arrangement's.

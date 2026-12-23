@@ -162,6 +162,29 @@ for (const clip of [CLIP("vocal", 1), CLIP("guitar", 1), CLIP("piano", 2)]) {
 }
 await sleep(80);
 await shot(`${out}-selection.png`);
+// A box being drawn over clips on four tracks, and a marker being moved.
+await send("Page.navigate", { url: appUrl });
+await sleep(2000);
+{
+  const guitar = await box("[data-track=guitar] .lane"),
+    bass = await box("[data-track=bass] .lane"),
+    bt = guitar.w / 64;
+  await press(guitar.l + 36 * bt, guitar.y + 20);
+  await mouse("mouseMoved", guitar.l + 40 * bt, guitar.y);
+  await mouse("mouseMoved", guitar.l + 59 * bt, bass.y + 10);
+  await sleep(80);
+  await shot(`${out}-marquee.png`);
+  await mouse("mouseReleased", guitar.l + 59 * bt, bass.y + 10);
+  const q = await box(".arrangement .ruler");
+  await click(q.l + 12 * bt, q.y);
+  await key("M", "KeyM", 8);
+  const m = await box(".arrangement .marker");
+  await press(m.x, m.y);
+  await slide(m.x, m.y, 10 * bt);
+  await shot(`${out}-marker.png`);
+  await key("Escape");
+  await mouse("mouseReleased", m.x, m.y);
+}
 // The toolbar with every command available: notes selected and copied, one edit done and one undone.
 await send("Emulation.setDeviceMetricsOverride", {
   width: 1680,

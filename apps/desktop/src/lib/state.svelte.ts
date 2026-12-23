@@ -223,12 +223,24 @@ class Selection {
     this.selectClip(track, clip);
     this.#others = others;
   }
+  /** Selects exactly these clips, the first as the main one. */
+  selectClips([main, ...others]: { track: Track; clip: Clip }[]) {
+    if (!main) return this.deselectClip();
+    this.selectClip(main.track, main.clip);
+    this.#others = new Set(others.map((c) => c.clip.id));
+  }
   /** Lets go of one clip. Another selected one takes over as the main one. */
   dropClip(clip: Clip) {
-    const [next, ...rest] = this.clips.filter((c) => c.clip !== clip);
-    if (!next) return this.deselectClip();
-    this.selectClip(next.track, next.clip);
-    this.#others = new Set(rest.map((c) => c.clip.id));
+    this.selectClips(this.clips.filter((c) => c.clip !== clip));
+  }
+  /** Remembers all of this. Call what it returns to put it back. */
+  keep(): () => void {
+    const { trackId, clipId, noteIds, scope } = this;
+    const others = this.#others;
+    return () => {
+      Object.assign(this, { trackId, clipId, noteIds, scope });
+      this.#others = others;
+    };
   }
   /** Selects notes, and optionally the clip they belong to. */
   selectNotes(ids: Iterable<number>, clip?: Clip) {

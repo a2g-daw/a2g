@@ -10,6 +10,8 @@ import {
   duplicateClips,
   pasteBlocked,
   pasteClips,
+  selectAllClips,
+  selectAllClipsBlocked,
   splitBlocked,
   splitClip,
 } from "./clip-edit";
@@ -43,13 +45,13 @@ export interface Command {
 
 /** True while the piano roll shows a track that can hold notes. */
 export const editingNotes = () => view.bottomTab === "pianoroll" && selection.track.kind !== "audio";
+/** True if the piano roll is also where the user clicked last. */
+export const inPianoRoll = () => editingNotes() && view.editor === "pianoroll";
 /** Working in the piano roll, commands never fall through to the clips. */
 const onNotes = () => editingNotes() && selection.scope === "notes";
 /** "Copy notes", "Copy clip" or "Copy 3 clips". */
 const named = (verb: string) => () =>
   onNotes() ? `${verb} notes` : count(verb, Math.max(1, selection.clips.length), "clip");
-const inRoll = (blocked: () => string | undefined) => () =>
-  editingNotes() ? blocked() : "Open a MIDI or instrument track in the Piano Roll first";
 const gridName = () => GRIDS.find((g) => g.beats === view.grid)?.label ?? "the grid";
 
 /** Runs a command, unless a drag is still going on. */
@@ -110,15 +112,16 @@ export const commands = {
     run: () => (onNotes() ? duplicateNotes() : duplicateClips()),
   },
   selectAll: {
-    name: () => "Select all notes in the clip",
+    name: () => (inPianoRoll() ? "Select all notes in the clip" : "Select all clips"),
     keys: shortcut("A"),
-    blocked: inRoll(selectAllBlocked),
-    run: selectAllNotes,
+    blocked: () => (inPianoRoll() ? selectAllBlocked() : selectAllClipsBlocked()),
+    run: () => (inPianoRoll() ? selectAllNotes() : selectAllClips()),
   },
   quantize: {
     name: () => `Quantize ${notesBlocked("quantize") ? "the whole clip" : "selected notes"} to ${gridName()}`,
     keys: "Q",
-    blocked: inRoll(quantizeBlocked),
+    blocked: () =>
+      editingNotes() ? quantizeBlocked() : "Open a MIDI or instrument track in the Piano Roll first",
     run: quantizeNotes,
   },
 } satisfies Record<string, Command>;

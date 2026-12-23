@@ -95,8 +95,7 @@ function place(verb: string, copies: Copies, wanted: number) {
   history.run({ label: count(verb, added.length, "clip") }, () => {
     for (const { track, clip } of added) track.clips = [...track.clips, clip];
   });
-  selection.deselectClip();
-  for (const { track, clip } of added.reverse()) selection.addClip(track, clip); // the main one last
+  selection.selectClips(added);
 }
 
 /** The selected clips' contents, with starts counted from the earliest one. */
@@ -146,6 +145,17 @@ export function splitClip() {
     track.clips = track.clips.flatMap((c) => (c === clip ? [c, later] : [c]));
   });
   selection.selectClip(track, later);
+}
+
+export const selectAllClipsBlocked = () =>
+  tracks.some((t) => t.clips.length) ? undefined : "There are no clips to select";
+/** The main clip stays the main one, or else it is one on the selected track if possible. */
+export function selectAllClips() {
+  const blocked = selectAllClipsBlocked();
+  if (blocked) return notice.show(blocked);
+  const main = selection.clip ?? selection.track.clips[0];
+  const all = tracks.flatMap((track) => track.clips.map((clip) => ({ track, clip })));
+  selection.selectClips(all.sort((a, b) => Number(b.clip === main) - Number(a.clip === main)));
 }
 
 export const duplicateBlocked = () => clipsBlocked("duplicate") ?? placeBlocked(selected());

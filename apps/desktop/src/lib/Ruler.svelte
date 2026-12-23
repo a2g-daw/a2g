@@ -1,6 +1,7 @@
 <script lang="ts">
   import { alt, formatPosition } from "./format";
   import { history } from "./history.svelte";
+  import { markerDrag } from "./marker-drag.svelte";
   import { deleteMarker } from "./markers";
   import { BEATS_PER_BAR, TICKS_PER_BEAT, timeline, TOTAL_BEATS, transport, view, type Marker } from "./state.svelte";
 
@@ -96,7 +97,13 @@
     press = null;
     transport.scrubbing = false;
   }
+  function markerDown(e: PointerEvent & { currentTarget: HTMLElement }, marker: Marker) {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    markerDrag.press(marker, e.clientX, beatAt(e));
+  }
   function pressMarker(e: MouseEvent, marker: Marker) {
+    if (markerDrag.moved && e.detail > 0) return; // the end of a drag, not a click
     if (!e.altKey) transport.seek(marker.beat);
     else if (!history.busy) deleteMarker(marker);
   }
@@ -152,12 +159,20 @@
   </div>
   {#each timeline.markers as m (m.number)}
     <button
-      class="marker"
+      class={["marker", { moving: markerDrag.number === m.number }]}
       style="left:{m.beat * ppb}px"
       aria-label="Marker {m.number}"
-      title="Marker {m.number} at {formatPosition(m.beat)}. {alt('click')} to delete."
+      title="Marker {m.number} at {formatPosition(m.beat)}. Drag to move, {alt('click')} to delete."
+      onpointerdown={(e) => markerDown(e, m)}
+      onpointermove={(e) => markerDrag.move(e.clientX, beatAt(e), e.shiftKey ? 0 : step)}
+      onlostpointercapture={() => markerDrag.release()}
       onclick={(e) => pressMarker(e, m)}>{compact ? "" : m.number}</button
     >
+    {#if markerDrag.number === m.number}
+      <span class={["readout", { flip: m.beat > TOTAL_BEATS / 2 }]} style="left:{m.beat * ppb}px"
+        >{formatPosition(m.beat)}</span
+      >
+    {/if}
   {/each}
 </div>
 
@@ -221,12 +236,34 @@
     font-weight: 700;
     line-height: var(--strip);
     text-align: center;
+    touch-action: none;
   }
   .compact .marker {
     min-width: 0;
     width: 7px;
     height: 9px;
     padding: 0;
+  }
+  .marker.moving {
+    z-index: 1;
+    cursor: ew-resize;
+  }
+  /* Beside the marker, over the bar numbers. */
+  .readout {
+    position: absolute;
+    z-index: 1;
+    bottom: 3px;
+    margin-left: 6px;
+    padding: 2px 6px;
+    border-radius: var(--r-s);
+    background: var(--raised);
+    box-shadow: 0 0 0 1px var(--edge);
+    font-size: var(--fs-small);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .readout.flip {
+    transform: translateX(calc(-100% - 12px));
   }
   .marker:hover {
     background: var(--text);

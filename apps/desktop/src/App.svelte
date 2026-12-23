@@ -4,13 +4,15 @@
   import Inspector from "./lib/Inspector.svelte";
   import Mixer from "./lib/Mixer.svelte";
   import PianoRoll from "./lib/PianoRoll.svelte";
-  import { commands, editingNotes, run } from "./lib/commands";
+  import { commands, editingNotes, inPianoRoll, run } from "./lib/commands";
   import { alt, formatPosition, pitchName, shifted } from "./lib/format";
   import Grids from "./lib/Grids.svelte";
   import { history, toggleArm, toggleMute, toggleSolo } from "./lib/history.svelte";
   import { addMarker } from "./lib/markers";
   import { noteDrag } from "./lib/note-drag.svelte";
   import { clipDrag } from "./lib/clip-drag.svelte";
+  import { clipMarquee } from "./lib/clip-marquee.svelte";
+  import { markerDrag } from "./lib/marker-drag.svelte";
   import { previewSound } from "./lib/preview-sound.svelte";
   import { revealTrack } from "./lib/reveal";
   import { notice, selection, transport, view } from "./lib/state.svelte";
@@ -123,7 +125,7 @@
     if (k === "z" && !e.shiftKey) run(commands.undo);
     else if (k === "z" || (k === "y" && e.ctrlKey && !e.shiftKey)) run(commands.redo);
     else if (e.shiftKey) return;
-    else if (k === "a" && editingNotes()) run(commands.selectAll);
+    else if (k === "a") run(commands.selectAll);
     else if (k === "c") run(commands.copy);
     else if (!"edvx".includes(k)) return;
     else if (e.repeat) e.preventDefault(); // holding a key adds one copy, not many
@@ -134,7 +136,7 @@
     e.preventDefault();
   }
   // The editor that the zoom keys act on.
-  const inRoll = $derived(editingNotes() && view.editor === "pianoroll");
+  const inRoll = $derived(inPianoRoll());
   /** G and H zoom out and in; with Shift, the piano roll's rows. */
   function zoomKey(e: KeyboardEvent): boolean {
     const k = e.key.toLowerCase();
@@ -157,7 +159,7 @@
     else if (zoomKey(e)) e.preventDefault();
     else if (e.repeat) return;
     else if (e.key === "Escape") {
-      const dragging = clipDrag.cancel() || noteDrag.cancel() || trackDrag.cancel();
+      const dragging = [clipDrag, clipMarquee, noteDrag, trackDrag, markerDrag].some((d) => d.cancel());
       if (!dragging) selection.noteIds = new Set();
     } else if (e.key === "Delete" || e.key === "Backspace") run(commands.delete);
     else if (e.key === "q" && editingNotes()) run(commands.quantize);

@@ -51,6 +51,6 @@ check("every shortcut in the manual works", missing.length === 0, missing.join("
 check("every shortcut in the app is in the manual", secret.length === 0, secret.join(", "));
 const rollOnly = groups.find((g) => g.title === "Piano roll").keys.flatMap((k) => k.press);
 check(
-  "select all and quantize belong to the piano roll",
-  rollOnly.includes("Q") && !inArrangement.includes("Q") && inRoll.includes("Q") && !inArrangement.includes("Cmd+A") && inRoll.includes("Cmd+A"),
+  "quantize belongs to the piano roll, and select all to both",
+  rollOnly.includes("Q") && !inArrangement.includes("Q") && inRoll.includes("Q") && inArrangement.includes("Cmd+A") && inRoll.includes("Cmd+A"),
 );

@@ -98,7 +98,7 @@ check(
 
 // Clips.
 await clickOn('[aria-label="Select Guitar"]');
-await can("nothing selected: nothing to do", "");
+await can("nothing selected: only select all", "Select all");
 check(
   "...and the tooltip says why",
   (await tip("Split")) === "Split clip at the playhead (⌘E). Select a clip to split",
@@ -106,7 +106,7 @@ check(
 );
 await clickOn(CLIP("piano", 1));
 await head(4);
-await can("a clip: copy, delete, duplicate", "Cut,Copy,Delete,Duplicate");
+await can("a clip: copy, delete, duplicate", "Cut,Copy,Delete,Duplicate,Select all");
 check(
   "...not split, away from the playhead",
   (await tip("Split")).endsWith("Move the playhead inside the selected clip to split it"),
@@ -115,10 +115,10 @@ check(
 await press1("Split");
 check("a disabled button does nothing", (await clips("piano")) === 3);
 await head(20);
-await can("playhead inside it: split as well", "Cut,Copy,Delete,Split,Duplicate");
+await can("playhead inside it: split as well", "Cut,Copy,Delete,Split,Duplicate,Select all");
 await press1("Split");
 check("Split splits", (await clips("piano")) === 4);
-await can("...and can be undone", "Undo,Cut,Copy,Delete,Duplicate");
+await can("...and can be undone", "Undo,Cut,Copy,Delete,Duplicate,Select all");
 check("the tooltip names the edit", (await tip("Undo")) === "Undo Split clip (⌘Z)", await tip("Undo"));
 await press1("Undo");
 check("Undo undoes", (await clips("piano")) === 3);
@@ -176,9 +176,16 @@ const notes = () => ev("document.querySelectorAll('.note').length"),
   picked = () => ev("document.querySelectorAll('.note.selected').length"),
   total = await notes();
 check(
-  "the piano roll adds select all and quantize",
+  "the piano roll adds quantize",
   (await live()).endsWith("Select all,Quantize"),
   await live(),
+);
+check("select all means clips after a click on one", (await tip("Select all")) === "Select all clips (⌘A)");
+await clickOn(".tabs button:nth-child(2)");
+check(
+  "...and notes after a click in the piano roll",
+  (await tip("Select all")) === "Select all notes in the clip (⌘A)",
+  await tip("Select all"),
 );
 await press1("Select all");
 check("Select all selects the clip's notes", (await picked()) === 36, await picked());
@@ -231,7 +238,7 @@ check(
   `${l0} -> ${l1} -> ${await left()}`,
 );
 await clickOn('[aria-label="Select Guitar"]');
-await can("an audio track: no note commands", "Undo");
+await can("an audio track: no note commands", "Undo,Select all");
 check(
   "...and why",
   (await tip("Quantize")).endsWith("Open a MIDI or instrument track in the Piano Roll first"),
