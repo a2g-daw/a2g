@@ -127,3 +127,17 @@ export function strumPeaks(beats: number, seed: string): number[] {
     return amp * Math.exp(-inHit / 11) * (0.6 + 0.4 * r());
   });
 }
+
+/* The demo has no recordings. Its clips name these files, which do not exist,
+   and the waveforms are generated here. A clip of any other source gets none. */
+export const SOURCES = {
+  verse: "audio/vocal-verse.wav",
+  chorus: "audio/vocal-chorus.wav",
+  rhythm: "audio/guitar-rhythm.wav",
+};
+const peaks = new Map([
+  [SOURCES.verse, vocalPeaks(16, "verse")],
+  [SOURCES.chorus, vocalPeaks(16, "chorus")],
+  [SOURCES.rhythm, strumPeaks(32, "rhythm")],
+]);
+export const peaksOf = (source = ""): number[] => peaks.get(source) ?? [];

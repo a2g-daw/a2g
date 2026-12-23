@@ -44,6 +44,27 @@
       ],
       "type": "object"
     },
+    "marker": {
+      "additionalProperties": false,
+      "description": "A numbered place on the timeline.",
+      "properties": {
+        "number": {
+          "description": "Shown on the marker. Unique within the project.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "position": {
+          "description": "Position in beats from the project start.",
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "number",
+        "position"
+      ],
+      "type": "object"
+    },
     "note": {
       "additionalProperties": false,
       "properties": {
@@ -124,13 +145,45 @@
       "type": "object"
     }
   },
-  "$id": "https://a2g.dev/schema/project/0.1.0",
+  "$id": "https://a2g.dev/schema/project/0.2.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "An A2G project file (.a2g). Plain JSON, deterministic formatting: stable key order, one element per block, so Git diffs stay readable.",
   "properties": {
     "format": {
       "const": "a2g"
+    },
+    "loop": {
+      "additionalProperties": false,
+      "description": "The loop region. Absent if none has been set.",
+      "properties": {
+        "duration": {
+          "description": "Length in beats.",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "enabled": {
+          "description": "Whether playback loops.",
+          "type": "boolean"
+        },
+        "start": {
+          "description": "Position in beats from the project start.",
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "duration",
+        "enabled",
+        "start"
+      ],
+      "type": "object"
+    },
+    "markers": {
+      "items": {
+        "$ref": "#/$defs/marker"
+      },
+      "type": "array"
     },
     "meta": {
       "additionalProperties": false,

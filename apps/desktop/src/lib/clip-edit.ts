@@ -30,15 +30,15 @@ export function fit(track: Track, duration: number, wanted: number, except?: Cli
 }
 
 /** Audio only plays on audio tracks, and notes only on the other two kinds. */
-export const accepts = (track: Track, clip: { peaks?: number[] }) =>
-  (track.kind === "audio") === (clip.peaks !== undefined);
+export const accepts = (track: Track, clip: { notes?: unknown }) =>
+  (track.kind === "audio") === (clip.notes === undefined);
 
-export const refusal = (clip: { peaks?: number[] }) =>
-  clip.peaks ? "Audio clips need an audio track" : "Note clips need a MIDI or instrument track";
+export const refusal = (clip: { notes?: unknown }) =>
+  clip.notes ? "Note clips need a MIDI or instrument track" : "Audio clips need an audio track";
 
-export const contentsOf = ({ name, peaks, start, duration, offset, notes }: Clip): ClipInit => ({
+export const contentsOf = ({ name, source, start, duration, offset, notes }: Clip): ClipInit => ({
   name,
-  peaks,
+  source,
   start,
   duration,
   offset,

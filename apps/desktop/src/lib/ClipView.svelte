@@ -44,7 +44,7 @@
     const slack = Math.max(0, 14 - (high - low + 1)) / 2;
     return { top: high + slack, rows: high - low + 1 + slack * 2 };
   });
-  const wave = $derived(clip.peaks ? wavePath(clip.peaks) : "");
+  const wave = $derived(clip.peaks?.length ? wavePath(clip.peaks) : "");
   const notesPath = $derived(
     (clip.notes ?? [])
       .map((n) => `M${n.start} ${range.top - n.pitch + 0.08}h${n.duration * 0.94}v.84h${-n.duration * 0.94}z`)

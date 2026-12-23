@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Arrangement from "./lib/Arrangement.svelte";
   import Inspector from "./lib/Inspector.svelte";
   import Mixer from "./lib/Mixer.svelte";
@@ -20,6 +21,8 @@
   import { revealTrack } from "./lib/reveal";
   import { notice, selection, transport, view } from "./lib/state.svelte";
   import { loadView, saveView, viewData } from "./lib/view-store";
+  import { project } from "./lib/project.svelte";
+  import SaveDialog from "./lib/SaveDialog.svelte";
   import { trackDrag } from "./lib/track-drag.svelte";
   import TransportBar from "./lib/TransportBar.svelte";
   import ZoomButtons from "./lib/ZoomButtons.svelte";
@@ -62,7 +65,7 @@
   /* Space always means play/stop, even with a button focused (Enter still
      presses buttons), so it is caught before any control sees it. */
   function space(e: KeyboardEvent) {
-    if (e.code !== "Space" || isTyping(e)) return;
+    if (e.code !== "Space" || isTyping(e) || project.question) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.type === "keydown" && !e.repeat) transport.togglePlay();
@@ -79,6 +82,9 @@
     revealTrack();
   }
   let arrangement: Arrangement;
+  $effect(() => {
+    if (project.loads) untrack(() => arrangement.showProject());
+  });
   let roll = $state<PianoRoll>();
   function trackEditor(e: PointerEvent) {
     if (!(e.target instanceof Element)) return;
@@ -109,6 +115,17 @@
   function edit(command: () => void) {
     if (!history.busy) command();
   }
+  /** Save and open work even while a name is being typed; that is confirmed
+      first. Always handled, or the browser would save or open a web page. */
+  function fileKeys(e: KeyboardEvent) {
+    const k = e.key.toLowerCase();
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (k !== "s" && k !== "o")) return;
+    e.preventDefault();
+    if (e.repeat || history.busy || project.question) return;
+    if (isTyping(e)) (e.target as HTMLElement).blur();
+    if (k === "s") project.save();
+    else project.open();
+  }
   function commandKeys(e: KeyboardEvent) {
     if (isTyping(e) || e.altKey || !(e.metaKey || e.ctrlKey)) return;
     const k = e.key.toLowerCase();
@@ -137,6 +154,8 @@
     return true;
   }
   function shortcuts(e: KeyboardEvent) {
+    fileKeys(e);
+    if (e.defaultPrevented || project.question) return; // the dialog has its own keys
     commandKeys(e);
     if (isTyping(e) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLInputElement) return; // sliders own their arrow keys
@@ -250,7 +269,10 @@
   </div>
 
   <footer class="status">
-    <span>untitled.a2g</span>
+    <span class="file" title={project.dirty ? "This project has unsaved edits" : "No unsaved edits"}>
+      <span>{project.fileName}</span>
+      {#if project.dirty}<i role="img" aria-label="Unsaved edits"></i>{/if}
+    </span>
     <span class="keys">
       {#if view.onRuler}
         <span><kbd>Click</kbd> Move playhead</span>
@@ -286,6 +308,7 @@
     </span>
     <span class={["right", { notice: notice.text }]} role="status">{notice.text || "No extensions loaded"}</span>
   </footer>
+  {#if project.question}<SaveDialog />{/if}
 </div>
 
 <style>
@@ -424,6 +447,24 @@
   .status > :first-child,
   .right {
     flex: 1 1 0;
+  }
+  .file {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin-right: 12px;
+  }
+  .file span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .file i {
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--text);
   }
   .right {
     overflow: hidden;

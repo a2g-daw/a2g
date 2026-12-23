@@ -24,19 +24,24 @@ export const KIND_LABELS: Record<TrackKind, string> = {
 let lastClipId = 0;
 export const newClipId = () => `clip-${++lastClipId}`;
 
+/** Has notes on a MIDI or instrument track; without them it is an audio clip. */
 export interface ClipInit {
   start: number;
   duration: number;
   name: string;
   offset?: number;
   notes?: demo.Note[];
-  peaks?: number[];
+  source?: string;
 }
 
 export class Clip {
   readonly id: string;
   readonly name: string;
-  readonly peaks?: number[]; // audio clips, 0..1, PEAKS_PER_BEAT per beat
+  /** Audio clips: the recording's path, relative to the project. */
+  readonly source?: string;
+  /** Audio clips: the source's waveform, 0..1, PEAKS_PER_BEAT per beat. Empty if
+      it is not known. Derived from the source, so never saved. */
+  readonly peaks?: number[];
   notes = $state.raw<Note[] | undefined>(); // MIDI and instrument clips
   start = $state(0); // beats
   duration = $state(0); // beats
@@ -46,7 +51,8 @@ export class Clip {
     this.id = id;
     this.name = init.name;
     this.notes = init.notes?.map((n) => ({ ...n, id: newNoteId() }));
-    this.peaks = init.peaks;
+    this.source = init.source;
+    if (!init.notes) this.peaks = demo.peaksOf(init.source);
     this.start = init.start;
     this.duration = init.duration;
     this.offset = init.offset ?? 0;
@@ -89,6 +95,15 @@ export class Channel {
 let lastTrackId = 0;
 export const newTrackId = () => `track-${++lastTrackId}`;
 
+/** Keeps new ids clear of the ones that came with a file. */
+export function reserveIds(ids: string[]) {
+  for (const id of ids) {
+    const [, kind, digits] = /^(clip|track)-(\d{1,9})$/.exec(id) ?? [];
+    if (kind === "clip") lastClipId = Math.max(lastClipId, Number(digits));
+    if (kind === "track") lastTrackId = Math.max(lastTrackId, Number(digits));
+  }
+}
+
 /** Lane heights in pixels. */
 export const DEFAULT_HEIGHT = 72;
 export const MIN_HEIGHT = 40; // the header's two lines still fit
@@ -103,17 +118,20 @@ export class Track extends Channel {
 
   constructor(
     init: { id: string; name: string; kind: TrackKind; color: string; volume: number; pan: number },
-    clips: ClipInit[],
+    clips: Clip[] = [],
   ) {
     super(init.id, init.name, init.color, init.volume, init.pan);
     this.kind = init.kind;
-    this.clips = clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, c));
+    this.clips = clips;
   }
 }
 
+const demoTrack = (init: ConstructorParameters<typeof Track>[0], clips: ClipInit[]) =>
+  new Track(init, clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, c)));
+
 /** From top to bottom. Always changed in place, and never empty. */
 export const tracks = $state<Track[]>([
-  new Track(
+  demoTrack(
     { id: "drums", name: "Drums", kind: "midi", color: "#b397f5", volume: 0.8, pan: 0 },
     [
       { start: 0, duration: 16, name: "Main Beat", notes: demo.beat(16) },
@@ -122,14 +140,14 @@ export const tracks = $state<Track[]>([
       { start: 40, duration: 24, name: "Main Beat", notes: demo.beat(24) },
     ],
   ),
-  new Track(
+  demoTrack(
     { id: "bass", name: "Bass", kind: "midi", color: "#74c787", volume: 0.75, pan: 0 },
     [
       { start: 0, duration: 32, name: "Bassline", notes: demo.bass(32, false) },
       { start: 32, duration: 32, name: "Bassline B", notes: demo.bass(32, true) },
     ],
   ),
-  new Track(
+  demoTrack(
     { id: "piano", name: "Piano", kind: "instrument", color: "#6fabff", volume: 0.7, pan: -0.1 },
     [
       { start: 0, duration: 16, name: "Chords", notes: demo.chords(16) },
@@ -137,28 +155,29 @@ export const tracks = $state<Track[]>([
       { start: 48, duration: 16, name: "Arp", notes: demo.arp(16) },
     ],
   ),
-  new Track(
+  demoTrack(
     { id: "pad", name: "Pad", kind: "instrument", color: "#e2b252", volume: 0.55, pan: 0.15 },
     [{ start: 0, duration: 64, name: "Strings Pad", notes: demo.pad(64) }],
   ),
-  new Track(
+  demoTrack(
     { id: "vocal", name: "Lead Vocal", kind: "audio", color: "#f2877f", volume: 0.85, pan: 0 },
     [
-      { start: 16, duration: 16, name: "Verse 1", peaks: demo.vocalPeaks(16, "verse") },
-      { start: 32, duration: 16, name: "Chorus", peaks: demo.vocalPeaks(16, "chorus") },
-      { start: 48, duration: 16, name: "Chorus", peaks: demo.vocalPeaks(16, "chorus") },
+      { start: 16, duration: 16, name: "Verse 1", source: demo.SOURCES.verse },
+      { start: 32, duration: 16, name: "Chorus", source: demo.SOURCES.chorus },
+      { start: 48, duration: 16, name: "Chorus", source: demo.SOURCES.chorus },
     ],
   ),
-  new Track(
+  demoTrack(
     { id: "guitar", name: "Guitar", kind: "audio", color: "#58c6d0", volume: 0.65, pan: 0.3 },
     [
-      { start: 0, duration: 32, name: "Rhythm", peaks: demo.strumPeaks(32, "rhythm") },
-      { start: 40, duration: 24, name: "Rhythm", peaks: demo.strumPeaks(24, "rhythm") },
+      { start: 0, duration: 32, name: "Rhythm", source: demo.SOURCES.rhythm },
+      { start: 40, duration: 24, name: "Rhythm", source: demo.SOURCES.rhythm },
     ],
   ),
 ]);
 
-export const master = new Channel("master", "Stereo Out", "#d4d6da", 0.7);
+export const MASTER_VOLUME = 0.7;
+export const master = new Channel("master", "Stereo Out", "#d4d6da", MASTER_VOLUME);
 
 /** False when the track is muted, or silenced by another track's solo. */
 export function isAudible(track: Track): boolean {
@@ -230,16 +249,16 @@ class Notice {
   text = $state("");
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  show(text: string) {
+  show(text: string, ms = 4000) {
     this.text = text;
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => (this.text = ""), 4000);
+    this.#timer = setTimeout(() => (this.text = ""), ms);
   }
 }
 
 export const notice = new Notice();
 
-/** A numbered place on the timeline. Not part of `.a2g` yet. */
+/** A numbered place on the timeline. */
 export interface Marker {
   readonly number: number;
   readonly beat: number;

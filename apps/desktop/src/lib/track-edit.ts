@@ -2,12 +2,8 @@
 
 import { contentsOf } from "./clip-edit";
 import { history } from "./history.svelte";
-import { KIND_LABELS, newTrackId, notice, selection, Track, tracks, type TrackKind } from "./state.svelte";
-
-const PALETTE = [
-  "#6fabff", "#e2b252", "#74c787", "#f2877f", "#b397f5",
-  "#58c6d0", "#ef8fc4", "#b5cc5c", "#d3a37c", "#8f9cf0",
-];
+import { PALETTE } from "./palette";
+import { Clip, KIND_LABELS, newClipId, newTrackId, notice, selection, Track, tracks, type TrackKind } from "./state.svelte";
 
 /** The first palette colour that the fewest tracks use. */
 function nextColor(): string {
@@ -31,13 +27,14 @@ function insertBelow(label: string, above: Track, track: Track) {
 export function addTrack(kind: TrackKind) {
   const label = KIND_LABELS[kind];
   const init = { id: newTrackId(), name: numbered(label, 1), kind, color: nextColor(), volume: 1, pan: 0 };
-  insertBelow(`Add ${label} track`, selection.track, new Track(init, []));
+  insertBelow(`Add ${label} track`, selection.track, new Track(init));
 }
 
 export function duplicateTrack(track: Track) {
   const { kind, color, volume, pan, height, muted, solo, armed } = track;
   const name = numbered(track.name.replace(/ \d+$/, ""), 2);
-  const copy = new Track({ id: newTrackId(), name, kind, color, volume, pan }, track.clips.map(contentsOf));
+  const clips = track.clips.map((c) => new Clip(newClipId(), contentsOf(c)));
+  const copy = new Track({ id: newTrackId(), name, kind, color, volume, pan }, clips);
   Object.assign(copy, { height, muted, solo, armed });
   insertBelow("Duplicate track", track, copy);
 }

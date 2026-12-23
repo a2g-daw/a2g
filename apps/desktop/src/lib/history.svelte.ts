@@ -177,6 +177,13 @@ class History {
     this.commit(true);
   }
 
+  /** Forgets everything, for when another project takes over. */
+  clear() {
+    this.#undo = [];
+    this.#redo = [];
+    this.#open = null;
+  }
+
   undo() {
     const entry = this.#undo.at(-1);
     if (!entry || this.busy) return;

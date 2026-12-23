@@ -112,6 +112,9 @@
         {#if clip.notes}
           <dt>Notes</dt>
           <dd>{clip.audibleNotes.length}</dd>
+        {:else if clip.source}
+          <dt>Source</dt>
+          <dd class="source" title={clip.source}>{clip.source.split("/").at(-1)}</dd>
         {/if}
       </dl>
     {:else}
@@ -275,6 +278,11 @@
   dd {
     margin: 0;
     text-align: right;
+  }
+  .source {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .none,
   .hint {

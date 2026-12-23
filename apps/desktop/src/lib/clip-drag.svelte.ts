@@ -35,7 +35,7 @@ function trimStart(track: Track, clip: Clip, wanted: number) {
 
 function trimEnd(track: Track, clip: Clip, wanted: number) {
   const after = track.clips.filter((c) => c.start > clip.start).map((c) => c.start);
-  const source = clip.peaks
+  const source = clip.peaks?.length // unknown sources set no limit
     ? clip.start - clip.offset + clip.peaks.length / PEAKS_PER_BEAT
     : TOTAL_BEATS;
   const limit = Math.min(TOTAL_BEATS, source, ...after);

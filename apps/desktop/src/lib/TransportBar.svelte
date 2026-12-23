@@ -4,10 +4,24 @@
   import { history, tempoEdit } from "./history.svelte";
   import Icon from "./Icon.svelte";
   import { addMarker } from "./markers";
+  import Menu from "./Menu.svelte";
+  import { project } from "./project.svelte";
   import { DEFAULT_TEMPO, transport } from "./state.svelte";
 
   const MIN_TEMPO = 40;
   const MAX_TEMPO = 240;
+
+  let fileButton = $state<HTMLButtonElement>();
+  let fileMenu = $state.raw<{ x: number; y: number } | null>(null);
+  function toggleFileMenu() {
+    const { left, bottom } = fileButton!.getBoundingClientRect();
+    fileMenu = fileMenu ? null : { x: left, y: bottom + 4 };
+  }
+  const FILE_ITEMS = [
+    { label: "New", run: () => project.new() },
+    { label: "Open…", keys: shortcut("O"), run: () => project.open() },
+    { label: "Save", keys: shortcut("S"), run: () => project.save() },
+  ];
 
   const undoKeys = shortcut("Z");
   const redoKeys = shortcut("Z", true);
@@ -22,6 +36,13 @@
       {/each}
     </svg>
     <span class="logo">A2G</span>
+    <button
+      bind:this={fileButton}
+      class="file"
+      aria-haspopup="menu"
+      aria-expanded={fileMenu !== null}
+      onclick={toggleFileMenu}>File</button
+    >
     <span class="stage">UI preview</span>
     <div class="history" role="group" aria-label="History">
       <button
@@ -125,13 +146,16 @@
       <b>{transport.tempo.toFixed(1)}</b><span>BPM</span>
     </div>
     <div class="field"><b>4/4</b></div>
-    <div class="field rate"><b>44.1</b><span>kHz</span></div>
+    <div class="field rate"><b>{project.sampleRate / 1000}</b><span>kHz</span></div>
   </div>
 
   <div class="engine" title="Playback is visual only until the audio engine is connected.">
     <i></i>Engine not connected
   </div>
 </header>
+{#if fileMenu}
+  <Menu {...fileMenu} label="File" items={FILE_ITEMS} opener={fileButton} onClose={() => (fileMenu = null)} />
+{/if}
 
 <style>
   .transport {
@@ -163,8 +187,19 @@
     font-weight: 750;
     letter-spacing: 0.02em;
   }
+  .file {
+    height: 26px;
+    padding: 0 9px;
+    border-radius: var(--r-m);
+    font-weight: 500;
+    color: var(--text-dim);
+  }
+  .file:hover,
+  .file[aria-expanded="true"] {
+    background: var(--hover);
+    color: var(--text);
+  }
   .stage {
-    margin-left: 2px;
     color: var(--text-faint);
   }
 
@@ -310,10 +345,14 @@
     border-radius: 50%;
     border: 1.5px solid currentColor;
   }
+  @media (max-width: 1400px) {
+    .stage {
+      display: none;
+    }
+  }
   @media (max-width: 1100px) {
     .rate,
-    .time,
-    .stage {
+    .time {
       display: none;
     }
   }

@@ -59,6 +59,11 @@
   }
   /** Makes the whole song visible. */
   export const fitProject = () => zoomBy(0, 0);
+  /** The same, from the first track, for a project that was just opened. */
+  export function showProject() {
+    scroller.scrollTop = 0;
+    fitProject();
+  }
 
   function rememberScroll() {
     if (!restored) return;
