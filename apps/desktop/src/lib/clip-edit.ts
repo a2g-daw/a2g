@@ -36,7 +36,7 @@ export const accepts = (track: Track, clip: { peaks?: number[] }) =>
 export const refusal = (clip: { peaks?: number[] }) =>
   clip.peaks ? "Audio clips need an audio track" : "Note clips need a MIDI or instrument track";
 
-const contentsOf = ({ name, color, peaks, start, duration, offset, notes }: Clip): ClipInit => ({
+export const contentsOf = ({ name, color, peaks, start, duration, offset, notes }: Clip): ClipInit => ({
   name,
   color,
   peaks,

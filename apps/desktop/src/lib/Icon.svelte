@@ -12,6 +12,9 @@
     undo: { fill: false, d: "M6 2.8L2.8 6L6 9.2M3 6h6.4a3.6 3.6 0 0 1 0 7.2H6" },
     redo: { fill: false, d: "M10 2.8L13.2 6L10 9.2M13 6H6.6a3.6 3.6 0 0 0 0 7.2H10" },
     minus: { fill: false, d: "M4 8h8" },
+    loop: { fill: false, d: "M3 7.6V7a2.6 2.6 0 0 1 2.6-2.6H13M11 2.2l2.2 2.2L11 6.6M13 8.4V9a2.6 2.6 0 0 1-2.6 2.6H3M5 9.4l-2.2 2.2L5 13.8" },
+    marker: { fill: false, d: "M4 14V2.7h8.6L10.3 5.6l2.3 2.9H4" },
+    magnet: { fill: false, d: "M3.2 2.8v5.4a4.8 4.8 0 0 0 9.6 0V2.8H9.6v5.4a1.6 1.6 0 0 1-3.2 0V2.8zM3.2 5.6h3.2M9.6 5.6h3.2" },
     plus: { fill: false, d: "M4 8h8M8 4v8" },
   };
   export type IconName = keyof typeof icons;

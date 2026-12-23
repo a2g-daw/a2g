@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import Arrangement from "./lib/Arrangement.svelte";
   import Inspector from "./lib/Inspector.svelte";
   import Mixer from "./lib/Mixer.svelte";
   import PianoRoll from "./lib/PianoRoll.svelte";
   import { copyClip, deleteClip, duplicateClip, pasteClip, splitClip } from "./lib/clip-edit";
-  import { formatPosition, pitchName, shortcut } from "./lib/format";
+  import { alt, formatPosition, pitchName, shifted, shortcut } from "./lib/format";
+  import Grids from "./lib/Grids.svelte";
   import { history } from "./lib/history.svelte";
+  import { addMarker } from "./lib/markers";
   import { deleteNotes, noteDrag } from "./lib/note-drag.svelte";
   import {
     copyNotes,
@@ -16,13 +17,15 @@
     selectAllNotes,
   } from "./lib/note-edit";
   import { clipDrag } from "./lib/clip-drag.svelte";
+  import { revealTrack } from "./lib/reveal";
   import { notice, selection, transport, view } from "./lib/state.svelte";
+  import { trackDrag } from "./lib/track-drag.svelte";
   import TransportBar from "./lib/TransportBar.svelte";
   import ZoomButtons from "./lib/ZoomButtons.svelte";
 
   const DEFAULT_H = 324;
   const MIN_H = 264; // the mixer's faders stay usable down to here
-  const KEEP_ABOVE = 260; // transport bar plus a usable strip of arrangement
+  const KEEP_ABOVE = 300; // transport and snap bars plus a usable strip of arrangement
 
   let bottomH = $state(DEFAULT_H);
   let windowH = $state(1000);
@@ -63,24 +66,15 @@
       document.activeElement.blur();
     }
   }
-  async function stepTrack(by: number) {
+  function stepTrack(by: number) {
     selection.step(by);
-    await tick();
-    for (const el of document.querySelectorAll(`[data-track="${selection.trackId}"]`)) {
-      el.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
+    revealTrack();
   }
   let roll = $state<PianoRoll>();
   const ZOOMS = [
     { axis: "time", label: "Time", hint: "Ctrl or ⌘ + scroll", step: 1.5 },
     { axis: "pitch", label: "Pitch", hint: "Shift + Ctrl or ⌘ + scroll", step: 1.25 },
   ] as const;
-  const GRIDS = [
-    { label: "1/4", beats: 1 },
-    { label: "1/8", beats: 0.5 },
-    { label: "1/16", beats: 0.25 },
-    { label: "1/32", beats: 0.125 },
-  ];
   const editingNotes = $derived(view.bottomTab === "pianoroll" && selection.track.kind !== "audio");
   const noteInfo = $derived.by(() => {
     const picked = selection.track.clips.flatMap((c) =>
@@ -125,9 +119,12 @@
     else if (e.key === "ArrowDown") stepTrack(1);
     else if (e.repeat) return;
     else if (e.key === "Escape") {
-      if (!clipDrag.cancel() && !noteDrag.cancel()) selection.noteIds = new Set();
+      const dragging = clipDrag.cancel() || noteDrag.cancel() || trackDrag.cancel();
+      if (!dragging) selection.noteIds = new Set();
     } else if (e.key === "Delete" || e.key === "Backspace") edit(onNotes ? deleteNotes : deleteClip);
     else if (e.key === "q" && editingNotes) edit(quantizeNotes);
+    else if (e.shiftKey && e.key.toLowerCase() === "m") edit(addMarker);
+    else if (e.key === "l") transport.toggleLoop();
     else if (e.key === "m") track.muted = !track.muted;
     else if (e.key === "s") track.solo = !track.solo;
     else if (e.key === "r") track.armed = !track.armed;
@@ -180,12 +177,7 @@
       </button>
       {#if editingNotes}
         <div class="grids" role="group" aria-label="Grid">
-          <span>Grid</span>
-          {#each GRIDS as g (g.label)}
-            <button aria-pressed={view.grid === g.beats} onclick={() => (view.grid = g.beats)}>
-              {g.label}
-            </button>
-          {/each}
+          <Grids label="Grid" value={view.grid} onPick={(beats) => (view.grid = beats)} />
           <button
             class="quantize"
             title="Snap the selected notes, or the whole clip, to the grid (Q)"
@@ -226,14 +218,25 @@
   <footer class="status">
     <span>untitled.a2g</span>
     <span class="keys">
-      <span><kbd>Space</kbd> Play / stop</span>
-      <span><kbd>↑</kbd><kbd>↓</kbd> Select track</span>
-      <span><kbd>M</kbd> Mute</span>
-      <span><kbd>S</kbd> Solo</span>
-      <span><kbd>R</kbd> Arm</span>
-      <span><kbd>Del</kbd> Delete</span>
-      <span><kbd>{shortcut("E")}</kbd> Split</span>
-      <span><kbd>{shortcut("D")}</kbd> Duplicate</span>
+      {#if view.onRuler}
+        <span><kbd>Click</kbd> Move playhead</span>
+        <span><kbd>Drag</kbd> Set loop</span>
+        <span><kbd>Double-click</kbd> Clear loop</span>
+        <span><kbd>L</kbd> Loop on / off</span>
+        <span><kbd>{shifted("M")}</kbd> Add marker</span>
+        <span><kbd>{alt("click")}</kbd> Delete marker</span>
+      {:else}
+        <span><kbd>Space</kbd> Play / stop</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> Track</span>
+        <span><kbd>M</kbd> Mute</span>
+        <span><kbd>S</kbd> Solo</span>
+        <span><kbd>R</kbd> Arm</span>
+        <span><kbd>Del</kbd> Delete</span>
+        <span><kbd>{shortcut("E")}</kbd> Split</span>
+        <span><kbd>{shortcut("D")}</kbd> Duplicate</span>
+        <span><kbd>Drag ruler</kbd> Loop</span>
+        <span><kbd>{shifted("M")}</kbd> Marker</span>
+      {/if}
     </span>
     <span class={["right", { notice: notice.text }]} role="status">{notice.text || "No extensions loaded"}</span>
   </footer>
@@ -317,28 +320,19 @@
     font-size: var(--fs-small);
     color: var(--text-faint);
   }
-  .grids span {
-    margin-right: 6px;
-  }
   .zooms span:not(:first-child) {
     margin-left: 10px;
   }
-  .tabs .grids button {
+  .tabs .grids .quantize {
     height: 20px;
     padding: 0 7px;
     border: none;
     border-radius: var(--r-s);
-  }
-  .tabs .grids .quantize {
     margin-left: 8px;
     background: var(--raised);
   }
-  .tabs .grids button:hover {
+  .tabs .grids .quantize:hover {
     background: var(--hover);
-  }
-  .tabs .grids button[aria-pressed="true"] {
-    background: var(--raised);
-    color: var(--text);
   }
   .note-info {
     align-self: center;

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { drag } from "./drag";
-  import { formatPosition, formatTime, shortcut } from "./format";
+  import { formatPosition, formatTime, shifted, shortcut } from "./format";
   import { history } from "./history.svelte";
   import Icon from "./Icon.svelte";
+  import { addMarker } from "./markers";
   import { DEFAULT_TEMPO, transport } from "./state.svelte";
 
   const MIN_TEMPO = 40;
@@ -65,6 +66,25 @@
       onclick={() => transport.toggleRecord()}
     >
       <Icon name="record" />
+    </button>
+  </div>
+
+  <div class="modes" role="group" aria-label="Timeline">
+    <button
+      class={["loop", { active: transport.looping }]}
+      aria-label="Loop"
+      aria-pressed={transport.looping}
+      title="Loop on or off (L). Drag along the ruler to set the region."
+      onclick={() => transport.toggleLoop()}
+    >
+      <Icon name="loop" />
+    </button>
+    <button
+      aria-label="Add marker"
+      title="Add a marker at the playhead ({shifted('M')})"
+      onclick={() => history.busy || addMarker()}
+    >
+      <Icon name="marker" />
     </button>
   </div>
 
@@ -160,14 +180,14 @@
     cursor: default;
   }
 
-  .controls {
+  :is(.controls, .modes) {
     display: flex;
     gap: 1px;
     border-radius: var(--r-m);
     background: var(--line);
     box-shadow: 0 0 0 1px var(--line);
   }
-  .controls button {
+  :is(.controls, .modes) button {
     display: grid;
     place-items: center;
     width: 42px;
@@ -176,20 +196,24 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
     color: var(--text);
   }
-  .controls button:first-child {
+  :is(.controls, .modes) button:first-child {
     border-radius: var(--r-m) 0 0 var(--r-m);
   }
-  .controls button:last-child {
+  :is(.controls, .modes) button:last-child {
     border-radius: 0 var(--r-m) var(--r-m) 0;
   }
-  .controls button:hover {
+  :is(.controls, .modes) button:hover {
     background: #42454b;
   }
-  .controls button:active {
+  :is(.controls, .modes) button:active {
     background: var(--raised);
   }
-  .controls button:focus-visible {
+  :is(.controls, .modes) button:focus-visible {
     z-index: 1;
+  }
+  .modes .loop.active {
+    background: var(--play);
+    color: var(--on-color);
   }
   .controls .play {
     width: 54px;

@@ -1,13 +1,14 @@
-/* Undo and redo for project edits: clips, notes, volume and pan.
+/* Undo and redo for project edits: tracks, clips, notes, markers, volume and pan.
 
    Each entry holds the project before and after the edit. Snapshots are
    cheap: note arrays are never changed in place, so they share the ones that
-   did not change. Playback and selection are deliberately not included.
+   did not change. Playback, the loop and selection are deliberately not included.
 
    A pointer gesture calls begin() once and commit() on release, so it makes
    one entry however far it travelled. One-off edits use run(). */
 
-import { master, selection, tracks, type Channel, type Clip, type Note, type Track } from "./state.svelte";
+import { master, selection, timeline, tracks } from "./state.svelte";
+import type { Channel, Clip, Marker, Note, Track } from "./state.svelte";
 
 const LIMIT = 100;
 const MERGE_MS = 600;
@@ -19,19 +20,27 @@ interface ClipState {
   offset: number;
   notes: Note[] | undefined;
 }
+interface TrackState {
+  track: Track;
+  name: string;
+  height: number;
+  volume: number;
+  pan: number;
+  clips: ClipState[];
+}
 interface Snapshot {
-  channels: { channel: Channel; volume: number; pan: number }[];
-  lanes: { track: Track; clips: ClipState[] }[];
+  tracks: TrackState[];
+  master: { volume: number; pan: number };
+  markers: readonly Marker[];
 }
 
 const takeSnapshot = (): Snapshot => ({
-  channels: [...tracks, master].map((channel) => ({
-    channel,
-    volume: channel.volume,
-    pan: channel.pan,
-  })),
-  lanes: tracks.map((track) => ({
+  tracks: tracks.map((track) => ({
     track,
+    name: track.name,
+    height: track.height,
+    volume: track.volume,
+    pan: track.pan,
     clips: track.clips.map((clip) => ({
       clip,
       start: clip.start,
@@ -40,18 +49,23 @@ const takeSnapshot = (): Snapshot => ({
       notes: clip.notes,
     })),
   })),
+  master: { volume: master.volume, pan: master.pan },
+  markers: timeline.markers,
 });
 
 function restore(s: Snapshot) {
-  for (const { channel, volume, pan } of s.channels) {
-    channel.volume = volume;
-    channel.pan = pan;
-  }
-  for (const { track, clips } of s.lanes) {
+  const index = tracks.findIndex((t) => t.id === selection.trackId);
+  const returning = s.tracks.find(({ track }) => !tracks.includes(track));
+  tracks.splice(0, tracks.length, ...s.tracks.map(({ track }) => track));
+  for (const { track, clips, ...fields } of s.tracks) {
+    Object.assign(track, fields);
     track.clips = clips.map((c) => c.clip);
     for (const { clip, ...fields } of clips) Object.assign(clip, fields);
   }
-  selection.reconcile();
+  Object.assign(master, s.master);
+  timeline.markers = s.markers;
+  if (returning) selection.selectTrack(returning.track.id);
+  selection.reconcile(index);
 }
 
 const sameNotes = (a: Note[] = [], b: Note[] = []) =>
@@ -64,14 +78,22 @@ const sameClip = (a: ClipState, b: ClipState | undefined) =>
   a.offset === b.offset &&
   sameNotes(a.notes, b.notes);
 
+const sameTrack = (a: TrackState, b: TrackState) =>
+  a.track === b.track &&
+  a.name === b.name &&
+  a.height === b.height &&
+  a.volume === b.volume &&
+  a.pan === b.pan &&
+  a.clips.length === b.clips.length &&
+  // The order in the array means nothing, so changing it is not an edit.
+  a.clips.every((c) => sameClip(c, b.clips.find((other) => other.clip === c.clip)));
+
 const same = (a: Snapshot, b: Snapshot) =>
-  a.channels.every((c, i) => c.volume === b.channels[i].volume && c.pan === b.channels[i].pan) &&
-  a.lanes.every(
-    ({ clips }, i) =>
-      clips.length === b.lanes[i].clips.length &&
-      // The order in the array means nothing, so changing it is not an edit.
-      clips.every((c) => sameClip(c, b.lanes[i].clips.find((other) => other.clip === c.clip))),
-  );
+  a.markers === b.markers &&
+  a.master.volume === b.master.volume &&
+  a.master.pan === b.master.pan &&
+  a.tracks.length === b.tracks.length &&
+  a.tracks.every((t, i) => sameTrack(t, b.tracks[i]));
 
 /** What an edit is called, and optionally which control made it. */
 export interface Edit {
@@ -160,6 +182,6 @@ export const history = new History();
 
 export const volumeEdit = (c: Channel): Edit => ({
   label: "Change volume",
-  control: `volume ${c.name}`,
+  control: `volume ${c.id}`,
 });
-export const panEdit = (c: Channel): Edit => ({ label: "Change pan", control: `pan ${c.name}` });
+export const panEdit = (c: Channel): Edit => ({ label: "Change pan", control: `pan ${c.id}` });

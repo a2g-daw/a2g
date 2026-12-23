@@ -4,7 +4,7 @@
 import { accepts, end, fit, refusal } from "./clip-edit";
 import { PEAKS_PER_BEAT } from "./demo";
 import { history } from "./history.svelte";
-import { selection, TICKS_PER_BEAT, TOTAL_BEATS, type Clip, type Track } from "./state.svelte";
+import { selection, TICKS_PER_BEAT, TOTAL_BEATS, view, type Clip, type Track } from "./state.svelte";
 
 export type Grip = "move" | "start" | "end";
 
@@ -18,8 +18,9 @@ export interface ClipPointer {
 const THRESHOLD_PX = 3; // below this a press is still a click
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
-// One beat, or less for a clip that a split has already left shorter.
-const minLength = (clip: Clip) => Math.min(1, clip.duration);
+const SHORTEST = 0.125; // beats, with snap off
+// One grid step, or less for a clip that is already shorter.
+const minLength = (clip: Clip) => Math.min(view.snap ? view.snapGrid : SHORTEST, clip.duration);
 
 function trimStart(track: Track, clip: Clip, wanted: number) {
   const before = track.clips.filter((c) => c !== clip && c.start < clip.start).map(end);
@@ -64,8 +65,8 @@ class ClipDrag {
     const edge = grip === "end" ? end(clip) : clip.start;
     this.#press = { track, clip, grip, from, grab: from.beat - edge };
   }
-  /** `over` is the track under the pointer. Snaps to the beat, or to the tick
-      when `fine`. */
+  /** `over` is the track under the pointer. Snaps to the arrangement's grid, or
+      to the tick when snap is off or `fine`. */
   move(to: ClipPointer, over: Track, fine: boolean) {
     const p = this.#press;
     if (!p) return;
@@ -77,7 +78,7 @@ class ClipDrag {
       this.grip = p.grip;
     }
     this.pointer = to;
-    const step = fine ? TICKS_PER_BEAT : 1;
+    const step = fine || !view.snap ? TICKS_PER_BEAT : 1 / view.snapGrid;
     const wanted = Math.round((to.beat - p.grab) * step) / step;
     if (p.grip === "start") trimStart(p.track, p.clip, wanted);
     else if (p.grip === "end") trimEnd(p.track, p.clip, wanted);

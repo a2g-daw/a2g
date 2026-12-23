@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync, untrack } from "svelte";
+  import { AutoScroll, EDGE_PX, pull } from "./auto-scroll";
   import { isBlackKey, noteName, pitchName } from "./format";
   import { history } from "./history.svelte";
   import Icon from "./Icon.svelte";
@@ -142,7 +143,6 @@
   /* The pointer during a grid drag. It is remembered because the content can
      move under a pointer that is standing still. */
   let pointer: { x: number; y: number; shift: boolean; fromX: number; fromY: number } | null = null;
-  let frame = 0;
   let overNote = false;
 
   function gridDown(e: GridEvent) {
@@ -156,8 +156,7 @@
     const { clientX: x, clientY: y, shiftKey: shift } = e;
     noteDrag.press(pointAt(x, y), { x, y }, hit, shift);
     pointer = { x, y, shift, fromX: x, fromY: y };
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame((now) => autoScroll(now, now));
+    auto.start();
   }
   function gridMove(e: GridEvent) {
     if (!pointer || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
@@ -173,49 +172,32 @@
   function endDrag() {
     noteDrag.release();
     pointer = null;
-    cancelAnimationFrame(frame);
+    auto.stop();
   }
 
-  const EDGE_PX = 16;
-  /** Scroll speed in px/s for a pointer at `at` between `low` and `high`. The
-      edge only pulls once the drag has headed for it, so picking up a note that
-      already sits there does not set the view off. */
-  function pull(at: number, from: number, low: number, high: number): number {
-    const speed = (depth: number) => Math.min(1200, 120 + depth * 14);
-    if (at < low + EDGE_PX && at < from - 3) return -speed(low + EDGE_PX - at);
-    if (at > high - EDGE_PX && at > from + 3) return speed(at - high + EDGE_PX);
-    return 0;
-  }
-  // Unrounded travel: at low speeds a frame is worth less than a pixel.
-  let owedX = 0;
-  let owedY = 0;
-  function autoScroll(now: number, last: number) {
-    if (!pointer || !scroller) return;
-    frame = requestAnimationFrame((next) => autoScroll(next, now));
-    const reach = noteDrag.reach;
-    if (!reach) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
-    const box = scroller.getBoundingClientRect();
-    const left = box.left + KEYS_W;
-    const top = box.top + RULER_H;
-    const vx = pull(pointer.x, pointer.fromX, left, left + pageW);
-    const vy = reach.pitch ? pull(pointer.y, pointer.fromY, top, top + pageH) : 0;
-    // Notes cannot leave their clip, so there is no point scrolling past it.
-    const { scrollLeft } = scroller;
-    const done =
-      vx < 0
-        ? scrollLeft <= reach.from * ppb - EDGE_PX
-        : scrollLeft >= reach.to * ppb - pageW + EDGE_PX;
-    owedX = vx && !done ? owedX + vx * dt : 0;
-    owedY = vy ? owedY + vy * dt : 0;
-    const dx = Math.trunc(owedX);
-    const dy = Math.trunc(owedY);
-    if (!dx && !dy) return;
-    owedX -= dx;
-    owedY -= dy;
-    scroller.scrollBy(dx, dy);
-    follow();
-  }
+  const auto = new AutoScroll(
+    () => {
+      const reach = noteDrag.reach;
+      if (!pointer || !scroller || !reach) return { x: 0, y: 0 };
+      const box = scroller.getBoundingClientRect();
+      const left = box.left + KEYS_W;
+      const top = box.top + RULER_H;
+      const x = pull(pointer.x, pointer.fromX, left, left + pageW);
+      const y = reach.pitch ? pull(pointer.y, pointer.fromY, top, top + pageH) : 0;
+      // Notes cannot leave their clip, so there is no point scrolling past it.
+      const { scrollLeft } = scroller;
+      const done =
+        x < 0
+          ? scrollLeft <= reach.from * ppb - EDGE_PX
+          : scrollLeft >= reach.to * ppb - pageW + EDGE_PX;
+      return { x: done ? 0 : x, y };
+    },
+    (dx, dy) => {
+      scroller?.scrollBy(dx, dy);
+      follow();
+    },
+  );
+  $effect(() => () => auto.stop());
 
   const REACH_PX = 6;
   const velocityAt = (e: GridEvent) => {
@@ -279,7 +261,7 @@
     <div class="inner" style="width:{KEYS_W + TOTAL_BEATS * ppb}px">
       <div class="top">
         <div class="corner"></div>
-        <Ruler {ppb} />
+        <Ruler {ppb} step={view.grid} compact />
       </div>
 
       <div class="body" style="height:{pitches.length * rowH}px">

@@ -5,6 +5,11 @@ const mac = /Mac/.test(navigator.platform);
 export const shortcut = (key: string, shift = false) =>
   mac ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`;
 
+/** A mouse action with Alt held, the same way. */
+export const alt = (action: string) => (mac ? `⌥-${action}` : `Alt+${action}`);
+/** A letter with Shift held. */
+export const shifted = (key: string) => (mac ? `⇧${key}` : `Shift+${key}`);
+
 export const TICKS_PER_BEAT = 480;
 
 /** Fader travel (0..1) for a linear gain: +6 dB at the top (gain 2, the

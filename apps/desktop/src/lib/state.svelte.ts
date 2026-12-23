@@ -70,7 +70,8 @@ export const DEFAULT_TEMPO = 120;
 
 /** Anything with a mixer strip. Meter values are linear gain, 0..MAX_GAIN. */
 export class Channel {
-  readonly name: string;
+  readonly id: string;
+  name = $state("");
   readonly color: string;
   volume = $state(1); // linear gain, 0..MAX_GAIN; 1 is 0 dB
   pan = $state(0); // -1..1
@@ -80,7 +81,8 @@ export class Channel {
   peakLeft = $state(0);
   peakRight = $state(0);
 
-  constructor(name: string, color: string, volume: number, pan = 0) {
+  constructor(id: string, name: string, color: string, volume: number, pan = 0) {
+    this.id = id;
     this.name = name;
     this.color = color;
     this.volume = volume;
@@ -88,25 +90,34 @@ export class Channel {
   }
 }
 
+let lastTrackId = 0;
+export const newTrackId = () => `track-${++lastTrackId}`;
+
+/** Lane heights in pixels. */
+export const DEFAULT_HEIGHT = 72;
+export const MIN_HEIGHT = 40; // the header's two lines still fit
+export const MAX_HEIGHT = 240;
+
 export class Track extends Channel {
-  readonly id: string;
   readonly kind: TrackKind;
   clips = $state<Clip[]>([]);
+  height = $state(DEFAULT_HEIGHT);
   solo = $state(false);
   armed = $state(false);
 
   constructor(
     init: { id: string; name: string; kind: TrackKind; color: string; volume: number; pan: number },
-    clips: Omit<ClipInit, "color">[],
+    /** A clip takes the track's colour unless it brings its own. */
+    clips: (Omit<ClipInit, "color"> & { color?: string })[],
   ) {
-    super(init.name, init.color, init.volume, init.pan);
-    this.id = init.id;
+    super(init.id, init.name, init.color, init.volume, init.pan);
     this.kind = init.kind;
-    this.clips = clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, { ...c, color: init.color }));
+    this.clips = clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, { ...c, color: c.color ?? init.color }));
   }
 }
 
-export const tracks: Track[] = [
+/** From top to bottom. Always changed in place, and never empty. */
+export const tracks = $state<Track[]>([
   new Track(
     { id: "drums", name: "Drums", kind: "midi", color: "#b397f5", volume: 0.8, pan: 0 },
     [
@@ -150,9 +161,9 @@ export const tracks: Track[] = [
       { start: 40, duration: 24, name: "Rhythm", peaks: demo.strumPeaks(24, "rhythm") },
     ],
   ),
-];
+]);
 
-export const master = new Channel("Stereo Out", "#d4d6da", 0.7);
+export const master = new Channel("master", "Stereo Out", "#d4d6da", 0.7);
 
 /** False when the track is muted, or silenced by another track's solo. */
 export function isAudible(track: Track): boolean {
@@ -198,9 +209,13 @@ class Selection {
     track.clips = track.clips.filter((c) => c.id !== this.clipId);
     this.clipId = null;
   }
-  /** After undo or redo: follows the selected clip to the track it is on now,
-      or lets go of it if it no longer exists. */
-  reconcile() {
+  /** After tracks or clips came or went: follows the selected clip to the track
+      it is on now, or lets go of it. If the selected track is gone, takes the
+      one now at `index`, where it was. */
+  reconcile(index: number) {
+    if (!tracks.some((t) => t.id === this.trackId)) {
+      this.selectTrack(tracks[Math.min(Math.max(0, index), tracks.length - 1)].id);
+    }
     if (this.clip || !this.clipId) return;
     const home = tracks.find((t) => t.clips.some((c) => c.id === this.clipId));
     if (home) this.trackId = home.id;
@@ -229,18 +244,44 @@ class Notice {
 
 export const notice = new Notice();
 
-/** `grid` is the piano roll's step in beats; `ppb` (pixels per beat) and `rowH`
-    (pixels per semitone) are its zoom, kept here so they outlive the tab. */
+/** A numbered place on the timeline. Not part of `.a2g` yet. */
+export interface Marker {
+  readonly number: number;
+  readonly beat: number;
+}
+class Timeline {
+  markers = $state.raw<readonly Marker[]>([]);
+}
+export const timeline = new Timeline();
+
+/** Grid steps on offer, in beats. */
+export const GRIDS = [
+  { label: "1/4", beats: 1 },
+  { label: "1/8", beats: 0.5 },
+  { label: "1/16", beats: 0.25 },
+  { label: "1/32", beats: 0.125 },
+];
+
+/** `snap` and `snapGrid` (in beats) are the arrangement's; `grid` is the piano
+    roll's step in beats; `ppb` (pixels per beat) and `rowH`
+    (pixels per semitone) are its zoom, kept here so they outlive the tab.
+    `onRuler` is true while the pointer is over a ruler. */
 export const view = $state<{
   bottomTab: "mixer" | "pianoroll";
+  snap: boolean;
+  snapGrid: number;
   grid: number;
   ppb: number;
   rowH: number;
+  onRuler: boolean;
 }>({
   bottomTab: "mixer",
+  snap: true,
+  snapGrid: 1,
   grid: 0.25,
   ppb: 40,
   rowH: 14,
+  onRuler: false,
 });
 
 class Transport {
@@ -251,6 +292,9 @@ class Transport {
   /** Playhead position in beats. */
   position = $state(0);
   tempo = $state(DEFAULT_TEMPO);
+  /** The loop region in beats, if one has been set. */
+  region = $state.raw<{ readonly start: number; readonly end: number } | null>(null);
+  looping = $state(false);
 
   togglePlay() {
     this.playing = !this.playing;
@@ -265,6 +309,24 @@ class Transport {
   toggleRecord() {
     this.recording = !this.recording;
     if (this.recording) this.playing = true;
+  }
+  toggleLoop() {
+    if (this.region) this.looping = !this.looping;
+    else notice.show("Drag along the ruler to set a loop first");
+  }
+  clearLoop() {
+    this.region = null;
+    this.looping = false;
+  }
+  /** Moves the playhead on. It wraps on reaching the loop's end; started
+      beyond the loop, it plays on. */
+  advance(beats: number) {
+    const loop = this.looping ? this.region : null;
+    const to = this.position + beats;
+    // Rounding error must not leave the playhead on the end for a frame.
+    if (loop && this.position < loop.end && to > loop.end - 1e-6) {
+      this.position = loop.start + (Math.max(0, to - loop.end) % (loop.end - loop.start));
+    } else this.position = to % TOTAL_BEATS;
   }
   toStart() {
     this.position = 0;
@@ -337,7 +399,7 @@ function loop(ts: number) {
   const dt = last ? (ts - last) / 1000 : 0;
   last = ts;
   if (transport.playing && !transport.scrubbing) {
-    transport.position = (transport.position + dt * (transport.tempo / 60)) % TOTAL_BEATS;
+    transport.advance(dt * (transport.tempo / 60));
   }
   driveMeters(dt);
   raf = requestAnimationFrame(loop);
