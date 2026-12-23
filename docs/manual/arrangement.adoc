@@ -7,6 +7,8 @@
 double-click to clear it. kbd:[L] turns it on and off.
 * kbd:[Shift+M] adds a numbered marker at the playhead. Click a marker to go to it, drag
 it to move it, and click it with kbd:[Option] (kbd:[Alt] on Windows) held down to delete it.
+* Double-click a marker to name it. kbd:[Enter] confirms and kbd:[Escape] cancels; an empty name
+brings the number back. A name too long for its place is cut short; the tooltip has all of it.
 * When the ruler has the keyboard focus, the left and right arrow keys move the playhead
 by a beat, or with kbd:[Shift] by a bar.
 

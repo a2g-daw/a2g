@@ -38,7 +38,7 @@ export interface Meta {
 interface ProjectFile {
   format: "a2g";
   loop?: { duration: number; enabled: boolean; start: number };
-  markers?: { number: number; position: number }[];
+  markers?: { name?: string; number: number; position: number }[];
   master?: Partial<typeof DEFAULT_MASTER>;
   meta?: Meta;
   metronome?: { enabled?: boolean };
@@ -116,7 +116,7 @@ export function serializeProject(meta: Meta, sampleRate: number, view?: ViewFile
       ? { enabled: looping, start: region.start, duration: region.end - region.start }
       : undefined,
     markers: timeline.markers
-      .map(({ number, beat }) => ({ number, position: beat }))
+      .map(({ number, name, beat }) => ({ number, name, position: beat }))
       .sort((a, b) => a.position - b.position || a.number - b.number),
     metronome: { enabled: metronome },
     view,
@@ -230,7 +230,7 @@ export function parseProject(text: string): LoadedProject {
       });
     }),
     master: { ...DEFAULT_MASTER, ...file.master },
-    markers: markers.map(({ number, position }) => ({ number, beat: position })),
+    markers: markers.map(({ number, name, position }) => ({ number, name: name || undefined, beat: position })),
     loop: loop ? { start: loop.start, end: loop.start + loop.duration, enabled: loop.enabled } : null,
     metronome: file.metronome?.enabled ?? DEFAULT_METRONOME,
     view: file.view ?? {},

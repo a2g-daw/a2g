@@ -41,7 +41,7 @@ A project must outlive the version of A2G that made it.
    still read and documented as such; a migration carries its data somewhere safe;
    and only then, at a major version, is it removed from the schema.
 4. **From when.** The promise starts with the first public release. The development
-   versions, 0.1.0 to 0.6.0, are covered by the same steps and fixtures.
+   versions, 0.1.0 to 0.7.0, are covered by the same steps and fixtures.
 
 What follows from this:
 
@@ -67,7 +67,7 @@ What follows from this:
 
 ### Fixtures
 
-All six are the same short song, each adding what its version could express. 0.1.0 is
+All seven are the same short song, each adding what its version could express. 0.1.0 is
 written by hand, since no app ever saved that version. The others were saved by the app
 as it was at that version, each starting from the fixture before it.
 
@@ -75,6 +75,7 @@ as it was at that version, each starting from the fixture before it.
 
 | Version | Change |
 | --- | --- |
+| 0.7.0 | Adds the optional `name` on markers. Older files are still valid. |
 | 0.6.0 | Adds the optional `playhead` and `mixer` to `view`. Older files are still valid. |
 | 0.5.0 | Adds the optional `view`. Older files are still valid. |
 | 0.4.0 | Adds the optional `metronome`. Older files are still valid. |
@@ -83,6 +84,17 @@ as it was at that version, each starting from the fixture before it.
 | 0.1.0 | First version. Track volume was first limited to 1, and raised to 2 without a new version. |
 
 The current version is the last part of the schema's `$id`.
+
+## Markers
+
+| Field | Meaning | If absent |
+| --- | --- | --- |
+| `markers[].number` | Unique within the project. Shown if there is no name | required |
+| `markers[].position` | Position in beats | required |
+| `markers[].name` | Shown in place of the number | the marker shows its number |
+
+An empty `name` is read as no name. It is never written: a marker without a name has no
+`name` field. The number stays when a marker gets a name, and names need not be unique.
 
 ## Mixer, track and metronome state
 

@@ -185,6 +185,42 @@ await sleep(2000);
   await key("Escape");
   await mouse("mouseReleased", m.x, m.y);
 }
+// Markers with and without a name, and one being renamed.
+await send("Page.navigate", { url: appUrl });
+await sleep(2000);
+{
+  const q = await box(".arrangement .ruler"),
+    bt = q.w / 64;
+  const rename = async (i, name) => {
+    const m = await box(`.arrangement .marker[aria-label^="Marker ${i}"]`);
+    for (const clickCount of [1, 2]) {
+      await mouse("mousePressed", m.x, m.y, { clickCount });
+      await mouse("mouseReleased", m.x, m.y, { clickCount });
+    }
+    await sleep(80);
+    await send("Input.insertText", { text: name });
+  };
+  for (const b of [0, 8, 16, 20, 32, 48]) {
+    await click(q.l + b * bt, q.y);
+    await key("M", "KeyM", 8);
+  }
+  for (const [i, name] of [
+    [1, "Intro"],
+    [3, "A long name before the next"],
+    [5, "サビ"],
+  ]) {
+    await rename(i, name);
+    await key("Enter");
+  }
+  const m = await box('.arrangement .marker[aria-label^="Marker 5"]');
+  await mouse("mouseMoved", m.x, m.y, { buttons: 0 });
+  await sleep(100);
+  await shot(`${out}-marker-names.png`);
+  await rename(6, "Outro");
+  await sleep(100);
+  await shot(`${out}-marker-rename.png`);
+  await key("Escape");
+}
 // The toolbar with every command available: notes selected and copied, one edit done and one undone.
 await send("Emulation.setDeviceMetricsOverride", {
   width: 1680,

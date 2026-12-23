@@ -168,7 +168,7 @@ check("...but no peaks", !/"peaks"/.test(demo.text));
 check(
   "it says which format it is",
   J.format === "a2g" &&
-    J.version === "0.6.0" &&
+    J.version === "0.7.0" &&
     J.musical.tempo === 120 &&
     J.musical.timeSignature.numerator === 4 &&
     J.musical.timeSignature.denominator === 4,
@@ -340,7 +340,7 @@ await sleep(60);
   check(
     "a 0.2.0 file opens with the defaults, not what was there before",
     (await name()) === "v020.a2g" &&
-      now.version === "0.6.0" &&
+      now.version === "0.7.0" &&
       now.tracks.length === 6 &&
       now.tracks.every((t) => t.height === 72 && !t.muted && !t.solo && !t.armed) &&
       JSON.stringify(now.master) === '{"muted":false,"pan":0,"volume":0.7}' &&
@@ -728,7 +728,7 @@ for (const [what, body, why] of [
   ["an empty loop", change((j) => (j.loop.duration = 0)), /loop\.duration must be more than 0/],
   ["a bad marker", change((j) => (j.markers[0].number = 1.5)), /markers\[0\]\.number must be a whole number/],
   ["a bad colour", change((j) => (j.tracks[0].color = "red")), /color is not in the expected form/],
-  ["a newer format", change((j) => (j.version = "0.7.0")), /format 0\.7\.0.*up to 0\.6\.0/],
+  ["a newer format", change((j) => (j.version = "0.8.0")), /format 0\.8\.0.*up to 0\.7\.0/],
   ["a playhead before the start", change((j) => (j.view.playhead = -1)), /view\.playhead must be at least 0/],
   [
     "a grid that is not on offer",
@@ -876,8 +876,8 @@ check(
 await dragClip(CLIP("v", 0), "end", beat * 8);
 const old = JSON.parse((await save()).text);
 check(
-  "...and saves as 0.6.0, details kept",
-  old.version === "0.6.0" &&
+  "...and saves as 0.7.0, details kept",
+  old.version === "0.7.0" &&
     old.meta.notes === "keep me" &&
     old.meta.title === "Old" &&
     old.musical.sampleRate === 48000 &&

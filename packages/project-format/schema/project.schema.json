@@ -48,8 +48,12 @@
       "additionalProperties": false,
       "description": "A numbered place on the timeline.",
       "properties": {
+        "name": {
+          "description": "Shown on the marker instead of its number. Empty means the same as absent.",
+          "type": "string"
+        },
         "number": {
-          "description": "Shown on the marker. Unique within the project.",
+          "description": "Shown on a marker without a name. Unique within the project.",
           "minimum": 1,
           "type": "integer"
         },
@@ -166,7 +170,7 @@
       "type": "object"
     }
   },
-  "$id": "https://a2g.dev/schema/project/0.6.0",
+  "$id": "https://a2g.dev/schema/project/0.7.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "An A2G project file (.a2g). Plain JSON, deterministic formatting: stable key order, one element per block, so Git diffs stay readable.",

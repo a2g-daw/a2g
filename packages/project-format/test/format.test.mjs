@@ -76,6 +76,36 @@ describe("the fixtures", () => {
   });
 });
 
+describe("marker names, new in 0.7.0", () => {
+  test("the fixture has a marker with one and a marker without", () => {
+    assert.deepEqual(
+      fixture("0.7.0").markers.map((m) => m.name),
+      [undefined, "Chorus サビ"],
+    );
+  });
+  test("0.6.0 only gets a new version number", () => {
+    const file = fixture("0.6.0");
+    assert.deepEqual(STEPS.find((step) => step.to === "0.7.0").up(file), file);
+  });
+  test("a name must be text", () => {
+    const file = fixture("0.7.0");
+    file.markers[0].name = 1;
+    assert.match(schemaError({ ...file, version: current }, schema), /markers\[0\]\.name/);
+  });
+});
+
+test("the owner's demo song still opens, and has not been edited", () => {
+  const text = read("../../examples/kyunkyun-demo.a2g");
+  assert.equal(
+    createHash("sha256").update(text).digest("hex"),
+    "a8805185c8722ed2de434069b9d7e26bc3aa3393df52099beb09812266bb6a8b",
+  );
+  const file = JSON.parse(text);
+  const next = migrate(file, current);
+  assert.equal(schemaError(next, schema), null);
+  assert.equal(lost({ ...file, version: current }, next), null);
+});
+
 describe("refusals", () => {
   const [ourMajor, ourMinor] = current.split(".").map(Number);
   const as = (version) => ({ ...fixture(current), version });

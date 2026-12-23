@@ -65,6 +65,12 @@ export const STEPS: readonly Step[] = [
     // The playhead and mixer scroll joined the view, both optional.
     up: (file) => file,
   },
+  {
+    from: "0.6",
+    to: "0.7.0",
+    // Markers can have a name. Older ones have none, and show their number as before.
+    up: (file) => file,
+  },
 ];
 
 /** Returns `file` as the version `current`, leaving the original as it was.

@@ -264,7 +264,12 @@
       {#if project.dirty}<i role="img" aria-label="Unsaved edits"></i>{/if}
     </span>
     <span class="keys">
-      {#if view.onRuler}
+      {#if view.over === "marker"}
+        <span><kbd>Click</kbd> Go to marker</span>
+        <span><kbd>Drag</kbd> Move</span>
+        <span><kbd>Double-click</kbd> Rename</span>
+        <span><kbd>{alt("click")}</kbd> Delete</span>
+      {:else if view.over === "ruler"}
         <span><kbd>Click</kbd> Move playhead</span>
         <span><kbd>Drag</kbd> Set loop</span>
         <span><kbd>Double-click</kbd> Clear loop</span>
@@ -283,6 +288,7 @@
         <span><kbd>M</kbd> Mute</span>
         <span><kbd>S</kbd> Solo</span>
         <span><kbd>R</kbd> Arm</span>
+        <span><kbd>Drag empty space</kbd> Select clips</span>
         <span><kbd>Drag ruler</kbd> Loop</span>
         <span><kbd>{shifted("M")}</kbd> Marker</span>
         <span><kbd>G</kbd><kbd>H</kbd> Zoom</span>

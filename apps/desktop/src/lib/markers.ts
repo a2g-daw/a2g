@@ -1,4 +1,4 @@
-/* Adding and deleting timeline markers. */
+/* Adding, renaming and deleting timeline markers. */
 
 import { toTick } from "./clip-edit";
 import { history } from "./history.svelte";
@@ -12,6 +12,15 @@ export function addMarker() {
   const number = Math.max(0, ...timeline.markers.map((m) => m.number)) + 1;
   history.run({ label: "Add marker" }, () => {
     timeline.markers = [...timeline.markers, { number, beat }];
+  });
+}
+
+/** Without a name, a marker shows its number again. */
+export function renameMarker(marker: Marker, name: string) {
+  const wanted = name.trim() || undefined;
+  if (wanted === marker.name) return;
+  history.run({ label: "Rename marker" }, () => {
+    timeline.markers = timeline.markers.map((m) => (m === marker ? { ...m, name: wanted } : m));
   });
 }
 

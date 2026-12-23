@@ -308,6 +308,8 @@ export const notice = new Notice();
 /** A numbered place on the timeline. */
 export interface Marker {
   readonly number: number;
+  /** Shown in place of the number. Never empty. */
+  readonly name?: string;
   readonly beat: number;
 }
 class Timeline {
@@ -331,8 +333,8 @@ export const GRIDS = [
     the top edge) are the piano roll's scroll, once it has been open. `mixerLeft` is the
     mixer's first visible strip. `bottomH` is
     the lower panel's height, before it is limited to the window. `editor` is where the user last worked, which
-    decides what the zoom keys act on. `onRuler` is true while the pointer is
-    over a ruler. */
+    decides what the zoom keys act on. `over` is what the pointer is over, for
+    the hints. */
 export const view = $state<{
   bottomTab: "mixer" | "pianoroll";
   bottomH: number;
@@ -348,7 +350,7 @@ export const view = $state<{
   rollTop: number | undefined;
   mixerLeft: number;
   editor: "arrangement" | "pianoroll";
-  onRuler: boolean;
+  over: "ruler" | "marker" | null;
 }>({
   bottomTab: "mixer",
   bottomH: 324,
@@ -364,7 +366,7 @@ export const view = $state<{
   rollTop: undefined,
   mixerLeft: 0,
   editor: "arrangement",
-  onRuler: false,
+  over: null,
 });
 
 /** Where an opened file wants the piano roll scrolled to. Used once. */

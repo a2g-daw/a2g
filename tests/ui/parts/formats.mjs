@@ -86,6 +86,20 @@ for (const f of files) {
   );
   if (v === current) check(`${v}: to the same bytes`, JSON.stringify(out, null, 2) + "\n" === body);
 }
+// The owner's demo song, from where it lies: opened and saved, it stays as it is.
+{
+  const path = join(pkg, "../../examples/kyunkyun-demo.a2g"),
+    before = readFileSync(path),
+    chosen = new Promise((ok) => (chooser.open = ok));
+  await key("o", "KeyO", 4);
+  await send("DOM.setFileInputFiles", { files: [path], backendNodeId: await chosen });
+  await sleep(300);
+  check("the demo song opens, without edits", (await said()) === "Opened kyunkyun-demo.a2g" && !(await dirty()), await said());
+  const j = JSON.parse(before),
+    out = JSON.parse(await save());
+  check("...with everything in it", lost({ ...j, version: current }, out) === null, lost({ ...j, version: current }, out) ?? "");
+  check("...and the file itself is not touched", readFileSync(path).equals(before));
+}
 // Refusals, with an unsaved edit to lose.
 const now = readFileSync(join(pkg, `fixtures/${current}.a2g`), "utf8");
 await open("mine.a2g", now);
