@@ -4,11 +4,12 @@
 
 import schema from "../../../../packages/project-format/schema/project.schema.json";
 import { schemaError } from "./json-schema";
-import { rollPlace, selection, view } from "./state.svelte";
+import { rollPlace, selection, transport, view } from "./state.svelte";
 
 export interface ViewFile {
   arrangement?: { grid?: number; scrollLeft?: number; scrollTop?: number; snap?: boolean; zoom?: number };
   lowerZone?: { height?: number; tab?: string };
+  mixer?: { scrollLeft?: number };
   pianoRoll?: {
     grid?: number;
     pixelsPerBeat?: number;
@@ -16,6 +17,7 @@ export interface ViewFile {
     scrollLeft?: number;
     topPitch?: number;
   };
+  playhead?: number;
   selected?: { clip?: string; track: string };
 }
 
@@ -43,6 +45,8 @@ export function takeView(): ViewFile {
   return {
     arrangement: { ...arrangement, scrollLeft: view.left, scrollTop: view.top },
     lowerZone,
+    mixer: { scrollLeft: view.mixerLeft },
+    playhead: transport.position,
     pianoRoll: rollShows ? { ...pianoRoll, scrollLeft: view.rollLeft, topPitch: view.rollTop } : pianoRoll,
     selected: { track: track.id, clip: clip?.id },
   };
@@ -50,7 +54,9 @@ export function takeView(): ViewFile {
 
 /** Sets the view, with the schema's defaults for whatever is missing. Sizes that
     do not suit this window are limited where they are used. */
-export function applyView({ arrangement: a = {}, lowerZone: l = {}, pianoRoll: r = {} }: ViewFile = {}) {
+export function applyView(saved: ViewFile) {
+  const { arrangement: a = {}, lowerZone: l = {}, pianoRoll: r = {} } = saved;
+  transport.seek(saved.playhead ?? SCHEMA.properties.playhead.default);
   Object.assign(view, {
     snapGrid: a.grid ?? ARRANGEMENT.grid.default,
     snap: a.snap ?? ARRANGEMENT.snap.default,
@@ -64,6 +70,7 @@ export function applyView({ arrangement: a = {}, lowerZone: l = {}, pianoRoll: r
     rowH: r.rowHeight ?? PIANO_ROLL.rowHeight.default,
     rollLeft: r.scrollLeft,
     rollTop: r.topPitch,
+    mixerLeft: saved.mixer?.scrollLeft ?? SCHEMA.properties.mixer.properties.scrollLeft.default,
     editor: "arrangement",
   });
   rollPlace.next =

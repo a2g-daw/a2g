@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Fader from "./Fader.svelte";
   import { formatDb, formatPan } from "./format";
   import { toggleMute } from "./history.svelte";
   import Knob from "./Knob.svelte";
-  import { isAudible, master, selection, tracks } from "./state.svelte";
+  import { isAudible, master, selection, tracks, view } from "./state.svelte";
   import ToggleButton from "./ToggleButton.svelte";
   import TrackToggles from "./TrackToggles.svelte";
 
@@ -11,10 +12,36 @@
   let trackArea = $state(0);
   // Whole strip widths always fill the console; spare ones show as blank bays.
   const stripW = $derived(trackArea / Math.max(1, Math.floor(trackArea / MIN_STRIP)));
+
+  /* `view` follows only when the pixels change, as in the arrangement, so that a
+     window wide enough for every strip does not wear down what a file says. */
+  let scroller = $state<HTMLElement>();
+  let seen = 0;
+  function rememberScroll() {
+    if (!scroller || scroller.scrollLeft === seen) return;
+    seen = scroller.scrollLeft;
+    view.mixerLeft = Math.max(0, seen) / stripW;
+  }
+  $effect(() => {
+    if (stripW) restoreScroll(view.mixerLeft * stripW);
+  });
+  async function restoreScroll(left: number) {
+    await tick(); // the strips take their width from the same change
+    // Writing back what the user just scrolled to could stop a moving scroll.
+    if (!scroller) return;
+    if (Math.abs(scroller.scrollLeft - left) > 1) scroller.scrollLeft = left;
+    seen = scroller.scrollLeft;
+  }
 </script>
 
 <div class="mixer">
-  <div class="channels" bind:clientWidth={trackArea} style="--strip:{stripW}px">
+  <div
+    class="channels"
+    bind:this={scroller}
+    bind:clientWidth={trackArea}
+    onscroll={rememberScroll}
+    style="--strip:{stripW}px"
+  >
     {#each tracks as t (t.id)}
       <div
         class={["strip", { selected: t.id === selection.trackId, silent: !isAudible(t) }]}

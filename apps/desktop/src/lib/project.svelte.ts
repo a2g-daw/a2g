@@ -141,7 +141,7 @@ class Project {
     tracks.splice(0, tracks.length, ...(next.tracks.length ? next.tracks : [firstTrack()]));
     Object.assign(master, next.master);
     timeline.markers = next.markers;
-    Object.assign(transport, { playing: false, recording: false, position: 0, tempo: next.tempo });
+    Object.assign(transport, { playing: false, recording: false, tempo: next.tempo });
     transport.region = next.loop && { start: next.loop.start, end: next.loop.end };
     transport.looping = next.loop?.enabled ?? false;
     transport.metronome = next.metronome;

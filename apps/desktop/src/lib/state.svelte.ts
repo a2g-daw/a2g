@@ -288,7 +288,8 @@ export const GRIDS = [
     (pixels per semitone) are its zoom, kept here so they outlive the tab.
     `zoom` (1 fits the project), `left` (beats) and `top` (pixels) are the
     arrangement's zoom and scroll; `rollLeft` (beats) and `rollTop` (the pitch at
-    the top edge) are the piano roll's scroll, once it has been open. `bottomH` is
+    the top edge) are the piano roll's scroll, once it has been open. `mixerLeft` is the
+    mixer's first visible strip. `bottomH` is
     the lower panel's height, before it is limited to the window. `editor` is where the user last worked, which
     decides what the zoom keys act on. `onRuler` is true while the pointer is
     over a ruler. */
@@ -305,6 +306,7 @@ export const view = $state<{
   top: number;
   rollLeft: number | undefined;
   rollTop: number | undefined;
+  mixerLeft: number;
   editor: "arrangement" | "pianoroll";
   onRuler: boolean;
 }>({
@@ -320,6 +322,7 @@ export const view = $state<{
   top: 0,
   rollLeft: undefined,
   rollTop: undefined,
+  mixerLeft: 0,
   editor: "arrangement",
   onRuler: false,
 });

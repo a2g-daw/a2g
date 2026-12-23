@@ -166,7 +166,7 @@
       "type": "object"
     }
   },
-  "$id": "https://a2g.dev/schema/project/0.5.0",
+  "$id": "https://a2g.dev/schema/project/0.6.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "An A2G project file (.a2g). Plain JSON, deterministic formatting: stable key order, one element per block, so Git diffs stay readable.",
@@ -382,6 +382,18 @@
           },
           "type": "object"
         },
+        "mixer": {
+          "additionalProperties": false,
+          "properties": {
+            "scrollLeft": {
+              "default": 0,
+              "description": "First visible channel strip, counted from 0. A fraction means it is partly scrolled out.",
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
         "pianoRoll": {
           "additionalProperties": false,
           "properties": {
@@ -421,6 +433,12 @@
             }
           },
           "type": "object"
+        },
+        "playhead": {
+          "default": 0,
+          "description": "Playhead position in beats. Playback is always stopped after opening.",
+          "minimum": 0,
+          "type": "number"
         },
         "selected": {
           "additionalProperties": false,

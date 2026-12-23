@@ -13,6 +13,7 @@ The `.a2g` project format — the heart of A2G.
 
 | Version | Change |
 | --- | --- |
+| 0.6.0 | Adds the optional `playhead` and `mixer` to `view`. Older files are still valid. |
 | 0.5.0 | Adds the optional `view`. Older files are still valid. |
 | 0.4.0 | Adds the optional `metronome`. Older files are still valid. |
 | 0.3.0 | Adds the optional `height`, `muted`, `solo` and `armed` on tracks, and `master`. Older files are still valid. |
@@ -48,6 +49,7 @@ project is saved.
 
 | Field | Meaning | If absent |
 | --- | --- | --- |
+| `playhead` | Playhead position in beats | 0 |
 | `arrangement.zoom` | Time zoom; 1 fits the whole timeline to the window | 1 |
 | `arrangement.scrollLeft` | First visible beat | 0 |
 | `arrangement.scrollTop` | Vertical scroll in pixels | 0 |
@@ -58,11 +60,13 @@ project is saved.
 | `pianoRoll.scrollLeft` | First visible beat | the open clip is brought into view |
 | `pianoRoll.topPitch` | MIDI pitch of the top visible row | the same |
 | `pianoRoll.grid` | Grid in beats, as above | 0.25 |
+| `mixer.scrollLeft` | First visible channel strip, counted from 0 | 0 |
 | `lowerZone.tab` | `"mixer"` or `"pianoRoll"` | `"mixer"` |
 | `lowerZone.height` | Height in pixels | 324 |
 | `selected.track`, `selected.clip` | Ids of the selected track and clip, which the piano roll shows | the first track, no clip |
 
-Sizes that do not suit the window are limited on screen, not refused. The piano
+Sizes that do not suit the window are limited on screen, not refused, and so is a
+playhead past the end. The loop, on or off, is not part of the view: see `loop`. The piano
 roll's scroll is written only while the piano roll is showing. A `selected` id that
 does not exist is ignored.
 
@@ -79,8 +83,8 @@ The same project always gives the same bytes:
 
 ## What is not in the file
 
-- **What only matters while working**: the playhead, selected notes, the clipboard
-  and the undo history.
+- **What only matters while working**: whether it is playing, selected notes, the
+  clipboard and the undo history.
 - **Anything derived**, such as waveform peaks. An audio clip stores only the
   path of its `source`.
 
