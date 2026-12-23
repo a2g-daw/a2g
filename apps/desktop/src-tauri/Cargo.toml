@@ -1,0 +1,16 @@
+[package]
+name = "a2g"
+version = "0.0.0"
+description = "The desktop shell of A2G, an open-source DAW"
+license = "GPL-3.0-only"
+edition = "2024"
+publish = false
+
+[lib]
+name = "a2g_lib" # must differ from the binary, or their files collide on Windows
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
