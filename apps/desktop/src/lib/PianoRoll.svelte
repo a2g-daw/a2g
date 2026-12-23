@@ -6,12 +6,13 @@
   import Icon from "./Icon.svelte";
   import { addNote, HIGH, LOW, noteDrag, type NoteGrip, type Point } from "./note-drag.svelte";
   import Ruler from "./Ruler.svelte";
-  import { BEATS_PER_BAR, selection, TOTAL_BEATS, transport, view } from "./state.svelte";
+  import { BEATS_PER_BAR, notice, selection, TOTAL_BEATS, transport, view } from "./state.svelte";
 
   const KEYS_W = 64;
   const RULER_H = 24;
   const VELOCITY_H = 48;
   const MAX_PPB = 320; // a 1/32 note is 40px wide
+  const FIT_PX = 12; // space beside a clip that fills the view
   const MIN_ROW = 8;
   const MAX_ROW = 32;
   const pitches = Array.from({ length: HIGH - LOW + 1 }, (_, i) => HIGH - i);
@@ -66,6 +67,22 @@
     pinned = { axis, anchor, spot, scroll: scroller[side] };
     follow();
   }
+  /** Fills the view with the selected clip, or the track's first one. Rows
+      only change if its notes would not all fit. */
+  export function fitClip() {
+    const clip = selection.clip ?? track.clips[0];
+    if (!scroller || !clip) return notice.show("There is no clip on this track to fit");
+    view.ppb = clamp((pageW - 2 * FIT_PX) / clip.duration, minPpb, MAX_PPB);
+    const p = clip.audibleNotes.map((n) => n.pitch);
+    const high = Math.max(...p);
+    const low = Math.min(...p);
+    // One spare row above and below.
+    if (p.length) view.rowH = clamp(Math.min(rowH, Math.floor(pageH / (high - low + 3))), minRow, MAX_ROW);
+    flushSync();
+    scroller.scrollLeft = (clip.start + clip.duration / 2) * ppb - pageW / 2;
+    if (p.length) scroller.scrollTop = (HIGH - (high + low) / 2 + 0.5) * rowH - pageH / 2;
+    follow();
+  }
   function wheel(e: WheelEvent) {
     if ((!e.ctrlKey && !e.metaKey) || !scroller) return;
     e.preventDefault();
@@ -100,7 +117,6 @@
       c.audibleNotes.map((n) => ({
         ...n,
         start: c.start + n.start,
-        color: c.color,
         selected: selection.noteIds.has(n.id),
       })),
     ),
@@ -289,7 +305,7 @@
           {#each track.clips as c (c.id)}
             <div
               class={["region", { selected: c.id === selection.clipId }]}
-              style="--c:{c.color}; left:{c.start * ppb}px; width:{c.duration * ppb}px"
+              style="left:{c.start * ppb}px; width:{c.duration * ppb}px"
             ></div>
           {/each}
           <div class="beats"></div>
@@ -297,7 +313,7 @@
             <div
               class={["note", { selected: n.selected }]}
               data-id={n.id}
-              style="--c:{n.color}; left:{n.start * ppb}px; width:{n.duration * ppb - 1}px;
+              style="left:{n.start * ppb}px; width:{n.duration * ppb - 1}px;
                      top:{(HIGH - n.pitch) * rowH}px; height:{rowH - 1}px;
                      --v:{Math.round(45 + (n.velocity / 127) * 55)}%"
             >
@@ -327,7 +343,7 @@
           {#each notes as n (n.id)}
             <i
               class={{ selected: n.selected }}
-              style="--c:{n.color}; left:{n.start * ppb}px; height:{(n.velocity / 127) * 100}%"
+              style="left:{n.start * ppb}px; height:{(n.velocity / 127) * 100}%"
             ></i>
           {/each}
         </div>

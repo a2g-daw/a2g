@@ -36,9 +36,8 @@ export const accepts = (track: Track, clip: { peaks?: number[] }) =>
 export const refusal = (clip: { peaks?: number[] }) =>
   clip.peaks ? "Audio clips need an audio track" : "Note clips need a MIDI or instrument track";
 
-export const contentsOf = ({ name, color, peaks, start, duration, offset, notes }: Clip): ClipInit => ({
+export const contentsOf = ({ name, peaks, start, duration, offset, notes }: Clip): ClipInit => ({
   name,
-  color,
   peaks,
   start,
   duration,
@@ -123,7 +122,7 @@ export function createClip(track: Track, beat: number) {
   const duration = Math.min(NEW_CLIP_BEATS, gap.to - gap.from);
   const bar = Math.floor(beat / BEATS_PER_BAR) * BEATS_PER_BAR;
   const start = Math.max(gap.from, Math.min(gap.to - duration, bar));
-  const init = { name: track.name, color: track.color, start, duration, notes: [] };
+  const init = { name: track.name, start, duration, notes: [] };
   const clip = new Clip(newClipId(), init);
   history.run({ label: "Create clip" }, () => (track.clips = [...track.clips, clip]));
   selection.selectClip(track, clip);

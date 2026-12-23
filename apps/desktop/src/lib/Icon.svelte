@@ -14,6 +14,8 @@
     minus: { fill: false, d: "M4 8h8" },
     loop: { fill: false, d: "M3 7.6V7a2.6 2.6 0 0 1 2.6-2.6H13M11 2.2l2.2 2.2L11 6.6M13 8.4V9a2.6 2.6 0 0 1-2.6 2.6H3M5 9.4l-2.2 2.2L5 13.8" },
     marker: { fill: false, d: "M4 14V2.7h8.6L10.3 5.6l2.3 2.9H4" },
+    metronome: { fill: false, d: "M5.7 2.6h4.6l2.4 10.8H3.3zM4 10.4h8M8 10.4l4.4-6.2" },
+    fit: { fill: false, d: "M2.5 3.5v9M13.5 3.5v9M5 8h6M6.8 6.2L5 8l1.8 1.8M9.2 6.2L11 8L9.2 9.8" },
     magnet: { fill: false, d: "M3.2 2.8v5.4a4.8 4.8 0 0 0 9.6 0V2.8H9.6v5.4a1.6 1.6 0 0 1-3.2 0V2.8zM3.2 5.6h3.2M9.6 5.6h3.2" },
     plus: { fill: false, d: "M4 8h8M8 4v8" },
   };

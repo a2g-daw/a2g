@@ -6,7 +6,7 @@
   import { copyClip, deleteClip, duplicateClip, pasteClip, splitClip } from "./lib/clip-edit";
   import { alt, formatPosition, pitchName, shifted, shortcut } from "./lib/format";
   import Grids from "./lib/Grids.svelte";
-  import { history } from "./lib/history.svelte";
+  import { history, toggleArm, toggleMute, toggleSolo } from "./lib/history.svelte";
   import { addMarker } from "./lib/markers";
   import { deleteNotes, noteDrag } from "./lib/note-drag.svelte";
   import {
@@ -19,9 +19,17 @@
   import { clipDrag } from "./lib/clip-drag.svelte";
   import { revealTrack } from "./lib/reveal";
   import { notice, selection, transport, view } from "./lib/state.svelte";
+  import { loadView, saveView, viewData } from "./lib/view-store";
   import { trackDrag } from "./lib/track-drag.svelte";
   import TransportBar from "./lib/TransportBar.svelte";
   import ZoomButtons from "./lib/ZoomButtons.svelte";
+
+  loadView();
+  $effect(() => {
+    const data = viewData();
+    const timer = setTimeout(() => saveView(data), 250); // once it settles
+    return () => clearTimeout(timer);
+  });
 
   const DEFAULT_H = 324;
   const MIN_H = 264; // the mixer's faders stay usable down to here
@@ -70,10 +78,16 @@
     selection.step(by);
     revealTrack();
   }
+  let arrangement: Arrangement;
   let roll = $state<PianoRoll>();
+  function trackEditor(e: PointerEvent) {
+    if (!(e.target instanceof Element)) return;
+    if (e.target.closest(".main")) view.editor = "arrangement";
+    else if (e.target.closest(".bottom")) view.editor = "pianoroll";
+  }
   const ZOOMS = [
-    { axis: "time", label: "Time", hint: "Ctrl or ⌘ + scroll", step: 1.5 },
-    { axis: "pitch", label: "Pitch", hint: "Shift + Ctrl or ⌘ + scroll", step: 1.25 },
+    { axis: "time", label: "Time", hint: "Ctrl or ⌘ + scroll", step: 1.5, keys: ["G", "H"] },
+    { axis: "pitch", label: "Pitch", hint: "Shift + Ctrl or ⌘ + scroll", step: 1.25, keys: [shifted("G"), shifted("H")] },
   ] as const;
   const editingNotes = $derived(view.bottomTab === "pianoroll" && selection.track.kind !== "audio");
   const noteInfo = $derived.by(() => {
@@ -110,6 +124,18 @@
     else edit(onNotes ? pasteNotes : pasteClip);
     e.preventDefault();
   }
+  // The editor that the zoom keys act on.
+  const inRoll = $derived(editingNotes && view.editor === "pianoroll");
+  /** G and H zoom out and in; with Shift, the piano roll's rows. */
+  function zoomKey(e: KeyboardEvent): boolean {
+    const k = e.key.toLowerCase();
+    if (k !== "g" && k !== "h") return false;
+    const z = ZOOMS[e.shiftKey ? 1 : 0];
+    const factor = k === "h" ? z.step : 1 / z.step;
+    if (inRoll) roll?.zoom(z.axis, factor);
+    else if (!e.shiftKey) arrangement.zoomBy(factor);
+    return true;
+  }
   function shortcuts(e: KeyboardEvent) {
     commandKeys(e);
     if (isTyping(e) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -117,6 +143,7 @@
     const track = selection.track;
     if (e.key === "ArrowUp") stepTrack(-1);
     else if (e.key === "ArrowDown") stepTrack(1);
+    else if (zoomKey(e)) e.preventDefault();
     else if (e.repeat) return;
     else if (e.key === "Escape") {
       const dragging = clipDrag.cancel() || noteDrag.cancel() || trackDrag.cancel();
@@ -125,9 +152,12 @@
     else if (e.key === "q" && editingNotes) edit(quantizeNotes);
     else if (e.shiftKey && e.key.toLowerCase() === "m") edit(addMarker);
     else if (e.key === "l") transport.toggleLoop();
-    else if (e.key === "m") track.muted = !track.muted;
-    else if (e.key === "s") track.solo = !track.solo;
-    else if (e.key === "r") track.armed = !track.armed;
+    else if (e.key === "c") transport.metronome = !transport.metronome;
+    else if (e.key === "f" && inRoll) roll?.fitClip();
+    else if (e.key === "f") arrangement.fitProject();
+    else if (e.key === "m") toggleMute(track);
+    else if (e.key === "s") toggleSolo(track);
+    else if (e.key === "r") toggleArm(track);
     else return;
     e.preventDefault();
   }
@@ -139,6 +169,8 @@
   onkeyupcapture={space}
   onkeydown={shortcuts}
   onclick={releaseFocus}
+  onpointerdowncapture={trackEditor}
+  onpagehide={() => saveView()}
 />
 
 <div class="app" style="--focus-track:{selection.track.color}">
@@ -146,7 +178,7 @@
 
   <div class="main">
     <Inspector />
-    <Arrangement />
+    <Arrangement bind:this={arrangement} />
   </div>
 
   <div class="bottom" style="height:{height}px">
@@ -172,7 +204,7 @@
       <button aria-pressed={view.bottomTab === "mixer"} onclick={() => (view.bottomTab = "mixer")}>
         Mixer
       </button>
-      <button aria-pressed={view.bottomTab === "pianoroll"} onclick={() => (view.bottomTab = "pianoroll")}>
+      <button aria-pressed={view.bottomTab === "pianoroll"} onclick={() => (view.bottomTab = view.editor = "pianoroll")}>
         Piano Roll
       </button>
       {#if editingNotes}
@@ -192,6 +224,8 @@
                 axis={z.axis}
                 hint={z.hint}
                 step={z.step}
+                keys={z.keys}
+                fit={z.axis === "time" ? { label: "Fit clip", run: () => roll?.fitClip() } : undefined}
                 {...roll.limits(z.axis)}
                 onZoom={(factor) => roll?.zoom(z.axis, factor)}
               />
@@ -225,6 +259,16 @@
         <span><kbd>L</kbd> Loop on / off</span>
         <span><kbd>{shifted("M")}</kbd> Add marker</span>
         <span><kbd>{alt("click")}</kbd> Delete marker</span>
+      {:else if inRoll}
+        <span><kbd>Space</kbd> Play / stop</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> Track</span>
+        <span><kbd>Del</kbd> Delete</span>
+        <span><kbd>{shortcut("A")}</kbd> Select all</span>
+        <span><kbd>{shortcut("D")}</kbd> Duplicate</span>
+        <span><kbd>Q</kbd> Quantize</span>
+        <span><kbd>G</kbd><kbd>H</kbd> Zoom time</span>
+        <span><kbd>{shifted("G")}</kbd><kbd>{shifted("H")}</kbd> Zoom pitch</span>
+        <span><kbd>F</kbd> Fit clip</span>
       {:else}
         <span><kbd>Space</kbd> Play / stop</span>
         <span><kbd>↑</kbd><kbd>↓</kbd> Track</span>
@@ -236,6 +280,8 @@
         <span><kbd>{shortcut("D")}</kbd> Duplicate</span>
         <span><kbd>Drag ruler</kbd> Loop</span>
         <span><kbd>{shifted("M")}</kbd> Marker</span>
+        <span><kbd>G</kbd><kbd>H</kbd> Zoom</span>
+        <span><kbd>F</kbd> Fit project</span>
       {/if}
     </span>
     <span class={["right", { notice: notice.text }]} role="status">{notice.text || "No extensions loaded"}</span>
@@ -384,11 +430,17 @@
     text-overflow: ellipsis;
     text-align: right;
   }
-  .notice {
+  /* A message matters more than the hints, which give way to it. */
+  .right.notice {
+    flex: none;
+    max-width: 60%;
+    margin-left: 16px;
     color: var(--text);
   }
   .keys {
     display: flex;
+    min-width: 0;
+    overflow: hidden;
     gap: 16px;
   }
   kbd {

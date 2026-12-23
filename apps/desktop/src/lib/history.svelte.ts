@@ -1,4 +1,5 @@
-/* Undo and redo for project edits: tracks, clips, notes, markers, volume and pan.
+/* Undo and redo for project edits: tracks, clips, notes,
+   markers, tempo and mixer settings.
 
    Each entry holds the project before and after the edit. Snapshots are
    cheap: note arrays are never changed in place, so they share the ones that
@@ -7,7 +8,7 @@
    A pointer gesture calls begin() once and commit() on release, so it makes
    one entry however far it travelled. One-off edits use run(). */
 
-import { master, selection, timeline, tracks } from "./state.svelte";
+import { master, selection, timeline, tracks, transport } from "./state.svelte";
 import type { Channel, Clip, Marker, Note, Track } from "./state.svelte";
 
 const LIMIT = 100;
@@ -26,11 +27,15 @@ interface TrackState {
   height: number;
   volume: number;
   pan: number;
+  muted: boolean;
+  solo: boolean;
+  armed: boolean;
   clips: ClipState[];
 }
 interface Snapshot {
   tracks: TrackState[];
-  master: { volume: number; pan: number };
+  master: { volume: number; pan: number; muted: boolean };
+  tempo: number;
   markers: readonly Marker[];
 }
 
@@ -41,6 +46,9 @@ const takeSnapshot = (): Snapshot => ({
     height: track.height,
     volume: track.volume,
     pan: track.pan,
+    muted: track.muted,
+    solo: track.solo,
+    armed: track.armed,
     clips: track.clips.map((clip) => ({
       clip,
       start: clip.start,
@@ -49,7 +57,8 @@ const takeSnapshot = (): Snapshot => ({
       notes: clip.notes,
     })),
   })),
-  master: { volume: master.volume, pan: master.pan },
+  master: { volume: master.volume, pan: master.pan, muted: master.muted },
+  tempo: transport.tempo,
   markers: timeline.markers,
 });
 
@@ -63,6 +72,7 @@ function restore(s: Snapshot) {
     for (const { clip, ...fields } of clips) Object.assign(clip, fields);
   }
   Object.assign(master, s.master);
+  transport.tempo = s.tempo;
   timeline.markers = s.markers;
   if (returning) selection.selectTrack(returning.track.id);
   selection.reconcile(index);
@@ -84,6 +94,9 @@ const sameTrack = (a: TrackState, b: TrackState) =>
   a.height === b.height &&
   a.volume === b.volume &&
   a.pan === b.pan &&
+  a.muted === b.muted &&
+  a.solo === b.solo &&
+  a.armed === b.armed &&
   a.clips.length === b.clips.length &&
   // The order in the array means nothing, so changing it is not an edit.
   a.clips.every((c) => sameClip(c, b.clips.find((other) => other.clip === c.clip)));
@@ -92,6 +105,8 @@ const same = (a: Snapshot, b: Snapshot) =>
   a.markers === b.markers &&
   a.master.volume === b.master.volume &&
   a.master.pan === b.master.pan &&
+  a.master.muted === b.master.muted &&
+  a.tempo === b.tempo &&
   a.tracks.length === b.tracks.length &&
   a.tracks.every((t, i) => sameTrack(t, b.tracks[i]));
 
@@ -185,3 +200,11 @@ export const volumeEdit = (c: Channel): Edit => ({
   control: `volume ${c.id}`,
 });
 export const panEdit = (c: Channel): Edit => ({ label: "Change pan", control: `pan ${c.id}` });
+export const tempoEdit: Edit = { label: "Change tempo", control: "tempo" };
+
+export const toggleMute = (c: Channel) =>
+  history.run({ label: `${c.muted ? "Unmute" : "Mute"} ${c.name}` }, () => (c.muted = !c.muted));
+export const toggleSolo = (t: Track) =>
+  history.run({ label: `${t.solo ? "Unsolo" : "Solo"} ${t.name}` }, () => (t.solo = !t.solo));
+export const toggleArm = (t: Track) =>
+  history.run({ label: `${t.armed ? "Disarm" : "Arm"} ${t.name}` }, () => (t.armed = !t.armed));

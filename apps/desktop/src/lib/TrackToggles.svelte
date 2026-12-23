@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toggleArm, toggleMute, toggleSolo } from "./history.svelte";
   import ToggleButton from "./ToggleButton.svelte";
   import type { Track } from "./state.svelte";
 
@@ -10,19 +11,19 @@
     kind="mute"
     name={track.name}
     active={track.muted}
-    onToggle={() => (track.muted = !track.muted)}
+    onToggle={() => toggleMute(track)}
   />
   <ToggleButton
     kind="solo"
     name={track.name}
     active={track.solo}
-    onToggle={() => (track.solo = !track.solo)}
+    onToggle={() => toggleSolo(track)}
   />
   <ToggleButton
     kind="arm"
     name={track.name}
     active={track.armed}
-    onToggle={() => (track.armed = !track.armed)}
+    onToggle={() => toggleArm(track)}
   />
 </div>
 

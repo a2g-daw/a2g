@@ -1,7 +1,7 @@
 <script lang="ts">
   import { drag } from "./drag";
   import { formatPosition, formatTime, shifted, shortcut } from "./format";
-  import { history } from "./history.svelte";
+  import { history, tempoEdit } from "./history.svelte";
   import Icon from "./Icon.svelte";
   import { addMarker } from "./markers";
   import { DEFAULT_TEMPO, transport } from "./state.svelte";
@@ -86,6 +86,15 @@
     >
       <Icon name="marker" />
     </button>
+    <button
+      class={["metronome", { active: transport.metronome }, transport.click]}
+      aria-label="Metronome"
+      aria-pressed={transport.metronome}
+      title="Metronome on or off (C). It flashes on each beat; there is no sound yet."
+      onclick={() => (transport.metronome = !transport.metronome)}
+    >
+      <Icon name="metronome" />
+    </button>
   </div>
 
   <div class="display">
@@ -105,6 +114,7 @@
       aria-valuenow={transport.tempo}
       title="Drag up or down to change tempo. Double-click for {DEFAULT_TEMPO}."
       {@attach drag({
+        edit: tempoEdit,
         get: () => (transport.tempo - MIN_TEMPO) / (MAX_TEMPO - MIN_TEMPO),
         set: (v) =>
           (transport.tempo = Math.round((MIN_TEMPO + v * (MAX_TEMPO - MIN_TEMPO)) * 10) / 10),
@@ -213,6 +223,19 @@
   }
   .modes .loop.active {
     background: var(--play);
+    color: var(--on-color);
+  }
+  /* On is a tint, so that the clicks stand out: green, or white on the bar. */
+  .modes .metronome.active {
+    background: color-mix(in srgb, var(--play) 20%, var(--raised));
+    color: var(--play);
+  }
+  .modes .metronome.beat {
+    background: color-mix(in srgb, var(--play) 70%, var(--raised));
+    color: var(--on-color);
+  }
+  .modes .metronome.bar {
+    background: var(--playhead);
     color: var(--on-color);
   }
   .controls .play {

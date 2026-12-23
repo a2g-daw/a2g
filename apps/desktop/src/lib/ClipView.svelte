@@ -56,9 +56,9 @@
   class={["clip", { selected, dragging }, dragging && clipDrag.grip]}
   aria-pressed={selected}
   aria-label="{clip.name}, {track.name}"
-  style="--clip:{clip.color}; left:{clip.start * ppb}px; width:{clip.duration * ppb - 1}px"
+  style="--clip:{track.color}; left:{clip.start * ppb}px; width:{clip.duration * ppb - 1}px"
   onclick={() => selection.selectClip(track, clip)}
-  ondblclick={() => clip.notes && (view.bottomTab = "pianoroll")}
+  ondblclick={() => clip.notes && (view.bottomTab = view.editor = "pianoroll")}
   onpointerdown={down}
 >
   <span class="name"><span>{clip.name}</span></span>

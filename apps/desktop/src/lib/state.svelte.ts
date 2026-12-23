@@ -28,7 +28,6 @@ export interface ClipInit {
   start: number;
   duration: number;
   name: string;
-  color: string;
   offset?: number;
   notes?: demo.Note[];
   peaks?: number[];
@@ -37,8 +36,6 @@ export interface ClipInit {
 export class Clip {
   readonly id: string;
   readonly name: string;
-  /** From the track it was made on; it stays when the clip changes lanes. */
-  readonly color: string;
   readonly peaks?: number[]; // audio clips, 0..1, PEAKS_PER_BEAT per beat
   notes = $state.raw<Note[] | undefined>(); // MIDI and instrument clips
   start = $state(0); // beats
@@ -48,7 +45,6 @@ export class Clip {
   constructor(id: string, init: ClipInit) {
     this.id = id;
     this.name = init.name;
-    this.color = init.color;
     this.notes = init.notes?.map((n) => ({ ...n, id: newNoteId() }));
     this.peaks = init.peaks;
     this.start = init.start;
@@ -107,12 +103,11 @@ export class Track extends Channel {
 
   constructor(
     init: { id: string; name: string; kind: TrackKind; color: string; volume: number; pan: number },
-    /** A clip takes the track's colour unless it brings its own. */
-    clips: (Omit<ClipInit, "color"> & { color?: string })[],
+    clips: ClipInit[],
   ) {
     super(init.id, init.name, init.color, init.volume, init.pan);
     this.kind = init.kind;
-    this.clips = clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, { ...c, color: c.color ?? init.color }));
+    this.clips = clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, c));
   }
 }
 
@@ -265,7 +260,10 @@ export const GRIDS = [
 /** `snap` and `snapGrid` (in beats) are the arrangement's; `grid` is the piano
     roll's step in beats; `ppb` (pixels per beat) and `rowH`
     (pixels per semitone) are its zoom, kept here so they outlive the tab.
-    `onRuler` is true while the pointer is over a ruler. */
+    `zoom` (1 fits the project), `left` (beats) and `top` (pixels) are the
+    arrangement's zoom and scroll. `editor` is where the user last worked, which
+    decides what the zoom keys act on. `onRuler` is true while the pointer is
+    over a ruler. */
 export const view = $state<{
   bottomTab: "mixer" | "pianoroll";
   snap: boolean;
@@ -273,6 +271,10 @@ export const view = $state<{
   grid: number;
   ppb: number;
   rowH: number;
+  zoom: number;
+  left: number;
+  top: number;
+  editor: "arrangement" | "pianoroll";
   onRuler: boolean;
 }>({
   bottomTab: "mixer",
@@ -281,8 +283,14 @@ export const view = $state<{
   grid: 0.25,
   ppb: 40,
   rowH: 14,
+  zoom: 1,
+  left: 0,
+  top: 0,
+  editor: "arrangement",
   onRuler: false,
 });
+
+const CLICK_S = 0.1; // how long a metronome click shows
 
 class Transport {
   playing = $state(false);
@@ -295,6 +303,15 @@ class Transport {
   /** The loop region in beats, if one has been set. */
   region = $state.raw<{ readonly start: number; readonly end: number } | null>(null);
   looping = $state(false);
+  metronome = $state(false);
+  /** The metronome's click, as it would sound now: "bar" on a bar's first beat,
+      "beat" on the others, and null in between. */
+  get click(): "bar" | "beat" | null {
+    if (!this.metronome || !this.playing || this.scrubbing) return null;
+    const beat = Math.floor(this.position);
+    if (this.position - beat > CLICK_S * (this.tempo / 60)) return null;
+    return beat % BEATS_PER_BAR ? "beat" : "bar";
+  }
 
   togglePlay() {
     this.playing = !this.playing;

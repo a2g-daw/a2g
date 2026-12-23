@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { AutoScroll, pull } from "./auto-scroll";
   import { clipDrag } from "./clip-drag.svelte";
   import { createClip } from "./clip-edit";
@@ -36,18 +36,45 @@
 
   let scroller: HTMLElement;
   let viewW = $state(0);
-  let zoom = $state(1); // 1 = the whole project fits the window
+  const zoom = $derived(Math.min(MAX_ZOOM, Math.max(1, view.zoom)));
 
   // Quarter-pixel steps keep every bar line on a whole pixel.
   const snap = (v: number) => Math.floor(v * 4) / 4;
   const ppb = $derived(Math.max(6, snap(((viewW - HEADER_W) / TOTAL_BEATS) * zoom)));
 
-  /** Zooms around `anchor`, a pixel offset inside the visible timeline. */
-  async function zoomBy(factor: number, anchor = (viewW - HEADER_W) / 2) {
+  /** Zooms around `anchor`, a pixel offset inside the visible timeline. Without
+      one, that is the playhead if it is in view, or else the middle. */
+  export async function zoomBy(factor: number, anchor?: number) {
+    if (anchor === undefined) {
+      const page = viewW - HEADER_W;
+      const playhead = transport.position * ppb - scroller.scrollLeft;
+      anchor = playhead >= 0 && playhead <= page ? playhead : page / 2;
+    }
     const beat = (scroller.scrollLeft + anchor) / ppb;
-    zoom = Math.min(MAX_ZOOM, Math.max(1, zoom * factor));
+    view.zoom = Math.min(MAX_ZOOM, Math.max(1, zoom * factor));
     await tick();
     scroller.scrollLeft = beat * ppb - anchor;
+    rememberScroll();
+    follow();
+  }
+  /** Makes the whole song visible. */
+  export const fitProject = () => zoomBy(0, 0);
+
+  function rememberScroll() {
+    if (!restored) return;
+    view.left = scroller.scrollLeft / ppb;
+    view.top = scroller.scrollTop;
+  }
+  // Puts the scroll back after a reload, as soon as the width is known.
+  let restored = false;
+  $effect(() => {
+    if (viewW && !restored) untrack(restoreScroll);
+  });
+  async function restoreScroll() {
+    await tick(); // the timeline takes its width from the same change
+    scroller.scrollLeft = view.left * ppb;
+    scroller.scrollTop = view.top;
+    restored = true;
   }
   function wheel(e: WheelEvent) {
     if (!e.ctrlKey && !e.metaKey) return;
@@ -214,6 +241,8 @@
       hint="Ctrl or ⌘ + scroll"
       atMin={zoom === 1}
       atMax={zoom === MAX_ZOOM}
+      keys={["G", "H"]}
+      fit={{ label: "Fit project", run: fitProject }}
       onZoom={(factor) => zoomBy(factor)}
     />
   </div>
@@ -228,6 +257,7 @@
     bind:this={scroller}
     bind:clientWidth={viewW}
     onwheel={wheel}
+    onscroll={rememberScroll}
   >
     <div
       class="inner"

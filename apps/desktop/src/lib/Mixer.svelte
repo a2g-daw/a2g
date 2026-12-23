@@ -1,6 +1,7 @@
 <script lang="ts">
   import Fader from "./Fader.svelte";
   import { formatDb, formatPan } from "./format";
+  import { toggleMute } from "./history.svelte";
   import Knob from "./Knob.svelte";
   import { isAudible, master, selection, tracks } from "./state.svelte";
   import ToggleButton from "./ToggleButton.svelte";
@@ -45,7 +46,7 @@
       kind="mute"
       name={master.name}
       active={master.muted}
-      onToggle={() => (master.muted = !master.muted)}
+      onToggle={() => toggleMute(master)}
     />
   </div>
 </div>
