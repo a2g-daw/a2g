@@ -4,18 +4,23 @@
 
 *New*, *Open* and *Save* are at the left end of the toolbar.
 
-* kbd:[Cmd+S] saves. In this preview the browser downloads the project as an `.a2g` file,
-so each save makes a new file in your downloads folder. Nothing is saved automatically.
+* kbd:[Cmd+S] saves. The desktop app asks for a place the first time and then keeps
+saving to the same file. *Save As* in the File menu saves to another one and goes on with that.
+* In a browser, each save is a download, which makes a new file in your downloads folder.
+* Nothing is saved automatically.
 * kbd:[Cmd+O] opens a file from your computer. Nothing is uploaded.
 * A dot next to the file name means that there are unsaved edits. A2G asks before it
-replaces such a project.
+replaces such a project, and the desktop app also before it closes.
+* If saving fails, for instance because the disk is full, the status bar says so, the dot
+stays, and the file on the disk is still the one from before.
 
 A project opens the way you left it: the mixer, mute and solo, the loop, markers,
 the playhead, and also the zoom, the scroll position and the open clip.
 
 Selected notes, the clipboard and the undo history are not in the file.
 
-WARNING: Reloading the page goes back to the demo project. Save first.
+WARNING: Reloading the page in a browser goes back to the demo project. Save first. The
+desktop app does not ask if you quit it from the Dock, or shut down the computer.
 
 == Text you can read
 
@@ -38,7 +43,7 @@ and a README that explains each field.
 * **Old files always open.** A2G upgrades them step by step to the current format.
 * Opening a file does not change it. **Saving writes the current format**, and older
 versions of A2G can then no longer open it. The status bar says so when it happens. Keep
-a copy of the original if you still need the older version.
+a copy of the original if you still need the older version, or use *Save As*.
 * **A file from a newer version is refused** with the reason. It is never opened in part,
 and the project you have open stays as it was.
 

@@ -26,8 +26,9 @@ failure. In order, it runs:
 3. a type check and the production build, which must have no warnings;
 4. the manual, if Asciidoctor is installed.
 
-If you change a keyboard shortcut, change `docs/shortcuts.json` as well. The checks
-compare it with the app in both directions.
+Commands, menus and keyboard shortcuts are listed in one place,
+`apps/desktop/src/lib/command-list.ts`. The menus, the tooltips and the manual are made
+from it, and the checks compare it with the keys that the app acts on, in both directions.
 
 UI changes are design-reviewed by the project owner before they are merged.
 

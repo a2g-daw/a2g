@@ -10,9 +10,9 @@ best, keep it as the standard, and make everything else extensible.
 ![The A2G window: arrangement, inspector and piano roll](docs/images/a2g.png)
 
 > **Status: pre-alpha.** The editing interface and the project format work
-> today, in a browser preview. **The audio engine is not connected yet**: you
-> hear simple preview sounds, and there is no recording, plugin hosting or
-> audio export. Do not use A2G for real work yet.
+> today, in a desktop app that you build yourself or in a browser. **The audio
+> engine is not connected yet**: you hear simple preview sounds, and there is no
+> recording, plugin hosting or audio export. Do not use A2G for real work yet.
 
 ## Why another DAW?
 
@@ -25,7 +25,15 @@ Modern DAWs are powerful, but they share a few structural problems:
   anticipated, it is not possible.
 - **Licensing friction**: dongles, subscriptions, activation servers.
 
-A2G is designed around the opposite choices.
+A2G is designed around the opposite choices. Three things together set it apart:
+
+- **Text.** A project is a file you can read, compare and keep in Git.
+- **Extensions.** What A2G's own features are built on is to be open to everybody else's.
+- **AI.** Because the project is text and every edit is a command, an AI agent can work on
+  the same project as you do, and you can see and undo what it did.
+
+The first is there today. The other two are the plan, and the text format is what they
+stand on.
 
 ## Design principles
 
@@ -56,23 +64,46 @@ A2G is designed around the opposite choices.
 | **Piano roll**: notes, velocity, quantize, cut, copy and paste | Works |
 | **Mixer**: volume, pan, mute, solo, Stereo Out | Works on the preview sound; the meters are estimates |
 | **Undo and redo**, keyboard shortcuts | Works |
-| **`.a2g` files**: save, open, upgrade from older versions | Works, through browser downloads |
+| **`.a2g` files**: save, open, upgrade from older versions | Works; in a browser, saving is a download |
 | **Sound** | Preview voices for MIDI and instrument tracks; audio tracks are silent |
 | **Audio engine**, recording, audio import and export | Not yet |
 | **Plugins** (VST3, CLAP) | Not yet |
-| **Desktop app** (Tauri shell, installers) | Not yet; runs in a browser |
+| **Desktop app** (Tauri): files on disk, native menus | Works on a Mac when built from source; Windows is not tried yet, and there are no downloads yet |
 | **MCP server, CLI, extension API** | Designed, not yet built |
 
-The preview is limited to 16 bars in 4/4. It has been checked in Google Chrome
-on a Mac only.
+Projects are limited to 16 bars in 4/4 for now. The app has been checked on a Mac only,
+and in a browser with Google Chrome only.
 
-## Try it
+| Arrangement and mixer | Piano roll |
+| --- | --- |
+| ![Tracks, clips and the mixer](docs/images/arrangement.png) | ![Notes and their velocity](docs/images/piano-roll.png) |
 
-You need [Node.js](https://nodejs.org) 22.18 or later and [pnpm](https://pnpm.io).
+## Download
+
+There is no release yet. When there is one, this repository's releases will have a disk
+image for macOS and an installer for Windows, with the manual and checksums. What has
+changed is in the [changelog](CHANGELOG.md).
+
+Until then, build it from source.
+
+## Build from source
+
+You need [Node.js](https://nodejs.org) 22.18 or later and [pnpm](https://pnpm.io), and for
+the desktop app also [Rust](https://rustup.rs) and what
+[Tauri needs on your system](https://tauri.app/start/prerequisites/).
 In a copy of this repository:
 
 ```sh
 pnpm install
+cd apps/desktop
+pnpm tauri build --debug
+```
+
+On a Mac this makes `src-tauri/target/debug/bundle/macos/A2G.app`.
+
+To try the interface in a browser, without Rust:
+
+```sh
 pnpm --filter @a2g/desktop dev
 ```
 
@@ -81,13 +112,16 @@ be reached from your local network; add `--host 127.0.0.1` to prevent that.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm --filter @a2g/desktop build` | Production build, in `apps/desktop/dist` |
+| `pnpm tauri dev`, in `apps/desktop` | The desktop app with live reload; starts the server above itself |
+| `pnpm --filter @a2g/desktop build` | Production build of the interface, in `apps/desktop/dist` |
 | `bash scripts/ci.sh` | All checks and the build; needs Google Chrome |
+| `bash scripts/release-build.sh` | The installer for your system, in `dist/release` |
 | `bash scripts/docs.sh` | The [manual](docs/manual.adoc) as HTML and PDF, in `docs/build`; needs Asciidoctor |
 
 ## Architecture
 
-This is the design. Of these parts, only the UI exists so far.
+This is the design. Of these parts, the UI exists so far, and the shell with its window,
+files and menus.
 
 ```
 ┌─────────────┐   IPC    ┌──────────────┐   IPC    ┌──────────────┐
@@ -146,11 +180,11 @@ held to it, by checks that open a project of every version so far. The
 | `tools/mcp-server` | MCP server for AI agents |
 | `extensions` | First-party extensions built on the public API |
 | `openspec` | Specifications |
-| `docs` | The manual, in AsciiDoc |
-| `scripts` | Local CI and the manual's build |
+| `docs` | The manual, in AsciiDoc, and the guide for extension developers |
+| `scripts` | Local CI, the manual's build and the release build |
 | `tests/ui` | Checks that use the app in a headless browser |
 
-Only `apps/desktop` (without the Rust shell), `packages/project-format`,
+Only `apps/desktop`, `packages/project-format`,
 `docs`, `scripts` and `tests` have working content. The others hold a
 description of what will go there.
 
@@ -164,6 +198,12 @@ the engine work of phase 0 is still ahead.
 - **Phase 1** — The `.a2g` format, a minimal GUI, and headless export.
 - **Phase 2** — Public extension API and MCP specification.
 - **Phase 3** — Plugin sandboxing and recording.
+
+## Extensions
+
+A2G cannot load extensions yet: the API is still being designed. The
+[guide for extension developers](docs/extensions/README.md) says what is planned, what
+already works without an API, and how to take part in the design.
 
 ## Support the project
 

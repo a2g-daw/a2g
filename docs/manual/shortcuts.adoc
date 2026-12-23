@@ -1,6 +1,17 @@
-= Keyboard shortcuts
+= Keyboard shortcuts and menus
 
 The Ctrl combinations, kbd:[Ctrl+Y] among them, also work on a Mac. While you type a name, only Open and Save are
-active.
+active, and in the desktop app New and Save As.
 
 include::../build/shortcuts.adoc[]
+
+[#Menus]
+== Menus
+
+The desktop app has these menus, in the menu bar on a Mac and in its window on Windows. *About
+A2G* and *Quit A2G* are in the A2G menu on a Mac. On Windows they are *About A2G* in the Help
+menu and *Exit* in the File menu. A Mac also has the usual Window menu.
+
+A command that cannot run now is not dimmed there. If you choose it, the status bar says why.
+
+include::../build/menus.adoc[]

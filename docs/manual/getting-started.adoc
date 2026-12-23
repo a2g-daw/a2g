@@ -1,20 +1,36 @@
 = Getting started
 
-== Starting the preview
+== Starting A2G
 
-You need https://nodejs.org[Node.js] 22.18 or later and https://pnpm.io[pnpm]. In the
-folder of the A2G source code:
+There is a desktop app, and a preview of the same interface in a web browser. This manual is
+about both. What only one of them does is marked.
+
+You need the source code, https://nodejs.org[Node.js] 22.18 or later and https://pnpm.io[pnpm].
+In the folder of the source code, first run `pnpm install`.
+
+=== The desktop app
+
+You also need https://rustup.rs[Rust], and on a Mac the Xcode command line tools.
 
 ----
-pnpm install
+cd apps/desktop
+pnpm tauri build --debug
+----
+
+On a Mac this makes `src-tauri/target/debug/bundle/macos/A2G.app`. The app has been checked
+on a Mac only. On Windows it makes an installer, which has not been tried yet.
+
+=== In a browser
+
+----
 pnpm --filter @a2g/desktop dev
 ----
 
-Then open http://localhost:8322 in a browser. A2G has been checked in Google Chrome on
-a Mac; other browsers may work but have not been tested.
+Then open http://localhost:8322. This has been checked in Google Chrome on a Mac; other
+browsers may work but have not been tested.
 
 NOTE: The preview is also reachable from other devices on your network while it is
-running. To allow only your own computer, add `--host 127.0.0.1` to the second command.
+running. To allow only your own computer, add `--host 127.0.0.1` to the command.
 
 == The window
 
@@ -25,6 +41,8 @@ A2G opens with a demo project. From top to bottom:
 
 Toolbar:: New, Open and Save, then undo and the editing commands. A command that cannot
 run now is dimmed, and its tooltip says why.
+Menus:: In the desktop app: in the menu bar on a Mac, at the top of the window on Windows.
+See <<Menus>>.
 Transport:: Playback, loop, marker and metronome buttons, the playhead's position, and
 the tempo.
 Inspector:: On the left. The selected track and clip.
