@@ -28,6 +28,7 @@ Concept notes (owner's master copy, Japanese) live outside this repo at
 - No deploys, no public releases, no registrations without his explicit
   confirmation.
 - One Claude Code session per project at a time.
+- examples/kyunkyun-demo.a2g はユーザーが保存を依頼したお気に入りのデモ曲（2026-12-23）。テストフィクスチャではないので、今後のラウンドで上書き・再生成しないこと。内蔵デモが変わってもこのファイルはそのまま残す。
 
 ## Layout
 
