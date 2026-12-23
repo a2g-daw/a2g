@@ -4,7 +4,7 @@
   import Inspector from "./lib/Inspector.svelte";
   import Mixer from "./lib/Mixer.svelte";
   import PianoRoll from "./lib/PianoRoll.svelte";
-  import { commands, editingNotes, inPianoRoll, run } from "./lib/commands";
+  import { arrowsMove, commands, editingNotes, inPianoRoll, nudge, run } from "./lib/commands";
   import { alt, formatPosition, pitchName, shifted } from "./lib/format";
   import Grids from "./lib/Grids.svelte";
   import { history, toggleArm, toggleMute, toggleSolo } from "./lib/history.svelte";
@@ -88,6 +88,7 @@
   let roll = $state<PianoRoll>();
   function trackEditor(e: PointerEvent) {
     if (!(e.target instanceof Element)) return;
+    if (e.target.closest(".head, .strip")) selection.lead = "tracks";
     if (e.target.closest(".main")) view.editor = "arrangement";
     else if (e.target.closest(".bottom")) view.editor = "pianoroll";
   }
@@ -147,6 +148,20 @@
     else if (!e.shiftKey) arrangement.zoomBy(factor);
     return true;
   }
+  const ARROWS: Record<string, [number, number]> = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  };
+  let presses = 0;
+  /** Each press is a step to undo. Holding the key adds to the same one, or a few
+      seconds of it would push everything else out of the history. */
+  function arrowKey(e: KeyboardEvent, [dx, dy]: [number, number]) {
+    if (!e.repeat) presses++;
+    if (dy && !arrowsMove()) stepTrack(dy);
+    else if (!history.busy) nudge(dx, dy, `arrows ${presses}`);
+  }
   function shortcuts(e: KeyboardEvent) {
     fileKeys(e);
     if (e.defaultPrevented || project.question) return; // the dialog has its own keys
@@ -154,8 +169,7 @@
     if (isTyping(e) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLInputElement) return; // sliders own their arrow keys
     const track = selection.track;
-    if (e.key === "ArrowUp") stepTrack(-1);
-    else if (e.key === "ArrowDown") stepTrack(1);
+    if (ARROWS[e.key]) arrowKey(e, ARROWS[e.key]);
     else if (zoomKey(e)) e.preventDefault();
     else if (e.repeat) return;
     else if (e.key === "Escape") {
@@ -185,6 +199,14 @@
   onpointerdowncapture={trackEditor}
   onpagehide={() => project.opened || storeView()}
 />
+
+{#snippet arrows()}
+  {#if arrowsMove()}
+    <span><kbd>Arrows</kbd> Move</span>
+  {:else}
+    <span><kbd>↑</kbd><kbd>↓</kbd> Track</span>
+  {/if}
+{/snippet}
 
 <div class="app" style="--focus-track:{selection.track.color}">
   <Toolbar />
@@ -278,13 +300,13 @@
         <span><kbd>{alt("click")}</kbd> Delete marker</span>
       {:else if inRoll}
         <span><kbd>Space</kbd> Play / stop</span>
-        <span><kbd>↑</kbd><kbd>↓</kbd> Track</span>
+        {@render arrows()}
         <span><kbd>G</kbd><kbd>H</kbd> Zoom time</span>
         <span><kbd>{shifted("G")}</kbd><kbd>{shifted("H")}</kbd> Zoom pitch</span>
         <span><kbd>F</kbd> Fit clip</span>
       {:else}
         <span><kbd>Space</kbd> Play / stop</span>
-        <span><kbd>↑</kbd><kbd>↓</kbd> Track</span>
+        {@render arrows()}
         <span><kbd>M</kbd> Mute</span>
         <span><kbd>S</kbd> Solo</span>
         <span><kbd>R</kbd> Arm</span>

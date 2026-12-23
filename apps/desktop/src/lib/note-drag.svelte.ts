@@ -4,7 +4,7 @@
    A point is { beat, row }: project time, and rows down from the top key. */
 
 import { history } from "./history.svelte";
-import { newNoteId, selection, TICKS_PER_BEAT, TOTAL_BEATS, view, type Clip, type Note } from "./state.svelte";
+import { newNoteId, notice, selection, TICKS_PER_BEAT, TOTAL_BEATS, view, type Clip, type Note } from "./state.svelte";
 
 export const HIGH = 96; // C7
 export const LOW = 24; // C1
@@ -76,6 +76,17 @@ function moveBy(list: Target[], beats: number, semitones: number) {
   const dt = clamp(beats, early, late);
   const dp = clamp(semitones, down, up);
   write(list, ({ shown }) => ({ start: tidy(shown.start + dt), pitch: shown.pitch + dp }));
+  return Math.abs(dt) > 1e-6 || dp !== 0;
+}
+/** Moves the selected notes by grid steps and semitones, as far as a drag could. */
+export function nudgeNotes(steps: number, semitones: number, control: string) {
+  const list = targets();
+  if (!list.length) return notice.show("Select notes to move");
+  let moved = false;
+  history.run({ label: count("Move", list.length), control }, () => {
+    moved = moveBy(list, steps * view.grid, semitones);
+  });
+  if (!moved) notice.show(steps ? `At the ${steps < 0 ? "start" : "end"} of the clip` : `At the ${semitones < 0 ? "lowest" : "highest"} note`);
 }
 
 function resizeBy(list: Target[], grip: "start" | "end", beats: number, fine: boolean) {

@@ -85,8 +85,8 @@ check(
   await tip("Delete"),
 );
 check(
-  "split needs a single clip",
-  (await tip("Split")).endsWith("Select only one clip to split it"),
+  "split needs the playhead inside one of them",
+  (await tip("Split")).endsWith("Move the playhead inside a selected clip to split it"),
   await tip("Split"),
 );
 await add(CLIP("piano", 0));
@@ -171,8 +171,9 @@ check(
 await key("Escape");
 await mouse("mouseReleased", 700, 300);
 await is("Escape puts all of them back", "piano: 0+16 16+16* 48+16 | guitar: 0+32*");
+await clickOn(CLIP("piano", 0));
 await dragClip(CLIP("guitar", 0), "end", -8 * beat);
-await is("a trim is for one clip", "piano: 0+16 16+16 48+16 | guitar: 0+24*");
+await is("trimming a clip that is not selected takes only that one", "piano: 0+16 16+16 48+16 | guitar: 0+24*");
 await undo();
 await undo();
 check("back to the start", (await plain()) === original && (await off()));

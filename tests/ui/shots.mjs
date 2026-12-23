@@ -249,6 +249,31 @@ await sleep(2000);
   await key("Escape");
   await mouse("mouseReleased", 1674, m.y);
 }
+// Three clips before and after a split, and a trim of two, still held.
+await send("Page.navigate", { url: appUrl });
+await sleep(2000);
+{
+  const q = await box(".arrangement .ruler"),
+    bt = q.w / 64;
+  await clickOn(CLIP("piano", 1));
+  for (const clip of [CLIP("bass", 0), CLIP("vocal", 0)]) {
+    const b = await box(clip);
+    await mouse("mousePressed", b.x, b.y, { modifiers: 8 });
+    await mouse("mouseReleased", b.x, b.y, { modifiers: 8 });
+  }
+  await click(q.l + 22 * bt, q.y);
+  await mouse("mouseMoved", 900, 620, { buttons: 0 });
+  await sleep(100);
+  await shot(`${out}-split-before.png`);
+  await key("e", "KeyE", 4);
+  await shot(`${out}-split-after.png`);
+  const c = await box(CLIP("piano", 2));
+  await press(c.l + c.w - 3, c.y);
+  await slide(c.l + c.w - 3, c.y, -4 * bt);
+  await shot(`${out}-trim-group.png`);
+  await key("Escape");
+  await mouse("mouseReleased", c.x, c.y);
+}
 // The toolbar with every command available: notes selected and copied, one edit done and one undone.
 await send("Emulation.setDeviceMetricsOverride", {
   width: 1680,

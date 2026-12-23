@@ -161,6 +161,7 @@ class Project {
     selection.selectTrack(track.id);
     selection.deselectClip();
     if (clip) selection.selectClip(track, clip);
+    selection.lead = "tracks"; // nobody picked that clip just now
     this.#meta = next.meta;
     this.#upgraded = next.upgraded;
     this.sampleRate = next.sampleRate;

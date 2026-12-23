@@ -8,16 +8,19 @@ import {
   deleteClips,
   duplicateBlocked,
   duplicateClips,
+  nudgeClips,
+  nudgeLanes,
   pasteBlocked,
   pasteClips,
   selectAllClips,
   selectAllClipsBlocked,
   splitBlocked,
-  splitClip,
+  splitClips,
+  splittable,
 } from "./clip-edit";
 import { shortcut } from "./format";
 import { history } from "./history.svelte";
-import { count, deleteNotes } from "./note-drag.svelte";
+import { count, deleteNotes, nudgeNotes, targets } from "./note-drag.svelte";
 import {
   copyNotes,
   cutNotes,
@@ -31,6 +34,7 @@ import {
   selectAllNotes,
 } from "./note-edit";
 import { project } from "./project.svelte";
+import { revealTrack } from "./reveal";
 import { clipboard, GRIDS, selection, view } from "./state.svelte";
 
 export interface Command {
@@ -49,6 +53,19 @@ export const editingNotes = () => view.bottomTab === "pianoroll" && selection.tr
 export const inPianoRoll = () => editingNotes() && view.editor === "pianoroll";
 /** Working in the piano roll, commands never fall through to the clips. */
 const onNotes = () => editingNotes() && selection.scope === "notes";
+/** The arrow keys also mean notes when none are selected but the piano roll was clicked. */
+const arrowsOnNotes = () => onNotes() || inPianoRoll();
+/** Whether up and down move the selected clips or notes. If not, they go through the tracks. */
+export const arrowsMove = () =>
+  selection.lead === "items" && (arrowsOnNotes() ? targets().length > 0 : selection.clip !== undefined);
+/** One press of an arrow key: `dx` to the right, `dy` down. With the same `control`,
+    presses in quick succession are one step to undo. */
+export function nudge(dx: number, dy: number, control: string) {
+  if (arrowsOnNotes()) return nudgeNotes(dx, -dy, control);
+  if (dx) return nudgeClips(dx, control);
+  nudgeLanes(dy, control);
+  revealTrack();
+}
 /** "Copy notes", "Copy clip" or "Copy 3 clips". */
 const named = (verb: string) => () =>
   onNotes() ? `${verb} notes` : count(verb, Math.max(1, selection.clips.length), "clip");
@@ -100,10 +117,10 @@ export const commands = {
     run: () => (onNotes() ? deleteNotes() : deleteClips()),
   },
   split: {
-    name: () => "Split clip at the playhead",
+    name: () => `${count("Split", Math.max(1, splittable().length), "clip")} at the playhead`,
     keys: shortcut("E"),
     blocked: splitBlocked,
-    run: splitClip,
+    run: splitClips,
   },
   duplicate: {
     name: named("Duplicate"),

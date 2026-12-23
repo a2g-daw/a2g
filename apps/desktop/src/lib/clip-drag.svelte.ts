@@ -1,8 +1,9 @@
 /* Moving and trimming clips with the pointer. Clips on a lane never overlap:
    a move settles in the nearest gap that fits, a trim stops at its neighbour.
-   Selected clips move together, by the same beats and the same number of tracks. */
+   Selected clips move together, by the same beats and the same number of tracks, and
+   are trimmed together, by the same beats and only as far as every one of them can. */
 
-import { end, fit, laneBlocked, noRoom, type Item } from "./clip-edit";
+import { end, fit, laneBlocked, noRoom, roomBeside, toLanes, type Item } from "./clip-edit";
 import { PEAKS_PER_BEAT } from "./demo";
 import { history } from "./history.svelte";
 import { count } from "./note-drag.svelte";
@@ -24,24 +25,23 @@ const SHORTEST = 0.125; // beats, with snap off
 // One grid step, or less for a clip that is already shorter.
 const minLength = (clip: Clip) => Math.min(view.snap ? view.snapGrid : SHORTEST, clip.duration);
 
-function trimStart(track: Track, clip: Clip, wanted: number) {
-  const before = track.clips.filter((c) => c !== clip && c.start < clip.start).map(end);
-  // Audio cannot start earlier than its recording does.
-  const source = clip.peaks ? clip.start - clip.offset : 0;
-  const start = clamp(wanted, Math.max(0, source, ...before), end(clip) - minLength(clip));
-  const by = start - clip.start;
-  if (clip.peaks) clip.offset += by; // the waveform stays put under the edge
-  clip.duration -= by;
-  clip.start = start;
-}
-
-function trimEnd(track: Track, clip: Clip, wanted: number) {
-  const after = track.clips.filter((c) => c.start > clip.start).map((c) => c.start);
-  const source = clip.peaks?.length // unknown sources set no limit
-    ? clip.start - clip.offset + clip.peaks.length / PEAKS_PER_BEAT
-    : TOTAL_BEATS;
-  const limit = Math.min(TOTAL_BEATS, source, ...after);
-  clip.duration = clamp(wanted, clip.start + minLength(clip), limit) - clip.start;
+/** How far an edge can go to the left (`low`, not above 0) and to the right on every clip. */
+function trimLimits(group: Press["group"], grip: Grip) {
+  const each = group.map(({ track, clip }) => {
+    const shorter = clip.duration - minLength(clip);
+    if (grip === "start") {
+      // Audio cannot start earlier than its recording does.
+      return { low: -Math.min(roomBeside(track, clip, -1), clip.peaks ? clip.offset : Infinity), high: shorter };
+    }
+    const rest = clip.peaks?.length // unknown sources set no limit
+      ? clip.peaks.length / PEAKS_PER_BEAT - clip.offset - clip.duration
+      : Infinity;
+    return { low: -shorter, high: Math.min(roomBeside(track, clip, 1), rest) };
+  });
+  return {
+    low: Math.min(0, Math.max(...each.map((l) => l.low))),
+    high: Math.max(0, Math.min(...each.map((l) => l.high))),
+  };
 }
 
 interface Press {
@@ -52,10 +52,13 @@ interface Press {
   /** Beats between the pointer and the edge being dragged. */
   grab: number;
   /** What moves: each clip, the lane it is on now, its distance from the held one,
-      and where it started when the drag began. */
-  group: (Item & { clip: Clip; start: number })[];
+      and its start, length and `skip` (its offset) when the drag began. The held one
+      comes first. */
+  group: (Item & { clip: Clip; start: number; skip: number })[];
   /** The same, on the lanes they came from. */
   home: Press["group"];
+  /** For a trim, once it has begun. */
+  limits?: { low: number; high: number };
   /** What the press means if the pointer lifts without having moved. */
   click: () => void;
 }
@@ -81,7 +84,7 @@ class ClipDrag {
     const edge = grip === "end" ? end(clip) : clip.start;
     const group = selection.clips.map(({ track, clip: c }) => {
       const { start, duration } = c;
-      return { track, clip: c, start, duration, offset: start - clip.start };
+      return { track, clip: c, start, duration, offset: start - clip.start, skip: c.offset };
     });
     this.#press = { track, clip, grip, from, grab: from.beat - edge, group, home: group, click };
   }
@@ -93,17 +96,28 @@ class ClipDrag {
     if (!this.clip) {
       const dy = p.grip === "move" ? to.y - p.from.y : 0;
       if (Math.hypot(to.x - p.from.x, dy) < THRESHOLD_PX) return;
-      if (p.grip !== "move") selection.selectClip(p.track, p.clip); // trims only this one
-      history.begin({ label: p.grip === "move" ? count("Move", p.group.length, "clip") : "Trim clip" });
+      if (p.grip !== "move") p.limits = trimLimits(p.home, p.grip);
+      history.begin({ label: count(p.grip === "move" ? "Move" : "Trim", p.group.length, "clip") });
       this.clip = p.clip;
       this.grip = p.grip;
     }
     this.pointer = to;
     const step = fine || !view.snap ? TICKS_PER_BEAT : 1 / view.snapGrid;
     const wanted = Math.round((to.beat - p.grab) * step) / step;
-    if (p.grip === "start") trimStart(p.track, p.clip, wanted);
-    else if (p.grip === "end") trimEnd(p.track, p.clip, wanted);
+    if (p.limits) this.#trimTo(p, wanted, p.limits);
     else this.#moveTo(p, over, wanted);
+  }
+  #trimTo(p: Press, wanted: number, { low, high }: { low: number; high: number }) {
+    const [held] = p.home;
+    const by = clamp(wanted - (p.grip === "start" ? held.start : end(held)), low, high);
+    for (const { clip, start, duration, skip } of p.home) {
+      if (p.grip === "end") clip.duration = duration + by;
+      else {
+        clip.start = start + by;
+        clip.duration = duration - by;
+        if (clip.peaks) clip.offset = skip + by; // the waveform stays put under the edge
+      }
+    }
   }
   #moveTo(p: Press, over: Track, wanted: number) {
     const clips = p.group.map((g) => g.clip);
@@ -128,11 +142,9 @@ class ClipDrag {
   }
   #toLanes(p: Press, next: Press["group"]) {
     if (next.every((g, i) => g.track === p.group[i].track)) return;
-    for (const g of p.group) g.track.clips = g.track.clips.filter((c) => c !== g.clip);
-    for (const g of next) g.track.clips = [...g.track.clips, g.clip];
+    toLanes(p.group, next);
     p.group = next;
     p.track = next[0].track; // the held clip is the main one, which comes first
-    selection.addClip(p.track, p.clip);
   }
   release() {
     if (this.clip) history.commit();

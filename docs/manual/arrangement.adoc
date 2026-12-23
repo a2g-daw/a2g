@@ -44,6 +44,16 @@ Clips on a track never overlap. A clip stops at its neighbour.
 Cut, Copy, Paste, Duplicate, Delete and Split act on the selected clip. Paste and Split
 use the playhead.
 
+=== With the arrow keys
+
+* Left and right move the selected clips by one step of the grid, or by 1/32 with *Snap* off.
+A clip in the way stops them.
+* Up and down move them to the next track, at the same time in the song. If the track
+cannot hold them or something is there already, nothing moves and the status bar says why.
+* Up and down select the next track instead when no clip is selected, or when you last
+clicked a track header or a mixer strip. The status bar shows which it is.
+* Each press is one step to undo. Holding the key down is one step as well.
+
 == Several clips at once
 
 Drag from an empty place on a track, or below them all, to draw a box, which selects every clip that it
@@ -60,7 +70,10 @@ the pointer says why.
 * Paste keeps their distances. The earliest clip goes to the playhead, or as near to it as
 they all fit. The clip you selected last goes to the selected track, and the others as
 many tracks away from it as before.
-* Trimming and Split are for one clip.
+* Drag the edge of any selected clip to trim them all by the same amount. They stop
+together as soon as one of them can go no further.
+* Split cuts every selected clip that the playhead crosses, and leaves the others as they
+are. The parts after the playhead are selected then.
 
 == Zoom
 

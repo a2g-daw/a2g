@@ -192,6 +192,9 @@ class Selection {
   noteIds = $state.raw<ReadonlySet<number>>(new Set());
   /** Where the user last worked, which decides what Delete removes. */
   scope = $state<"clip" | "notes">("clip");
+  /** What the up and down keys go through: the tracks, after a click on a header or a
+      mixer strip, or the selected items, after they were picked. */
+  lead = $state<"tracks" | "items">("tracks");
 
   get track(): Track {
     return tracks.find((t) => t.id === this.trackId) ?? tracks[0];
@@ -214,6 +217,7 @@ class Selection {
     this.deselectClip();
     this.trackId = track.id;
     this.clipId = clip.id;
+    this.lead = "items";
   }
   /** Selects one more clip, or one that is selected already, as the main one. */
   addClip(track: Track, clip: Clip) {
@@ -235,10 +239,10 @@ class Selection {
   }
   /** Remembers all of this. Call what it returns to put it back. */
   keep(): () => void {
-    const { trackId, clipId, noteIds, scope } = this;
+    const { trackId, clipId, noteIds, scope, lead } = this;
     const others = this.#others;
     return () => {
-      Object.assign(this, { trackId, clipId, noteIds, scope });
+      Object.assign(this, { trackId, clipId, noteIds, scope, lead });
       this.#others = others;
     };
   }
@@ -246,6 +250,7 @@ class Selection {
   selectNotes(ids: Iterable<number>, clip?: Clip) {
     this.#others = new Set(); // the piano roll works on one clip
     this.scope = "notes";
+    this.lead = "items";
     this.noteIds = new Set(ids);
     if (clip) this.clipId = clip.id;
   }
