@@ -1,6 +1,6 @@
 [package]
 name = "a2g"
-version = "0.0.0"
+version = "0.0.0" # not shown anywhere: the app's version is the one in ../package.json
 description = "The desktop shell of A2G, an open-source DAW"
 license = "GPL-3.0-only"
 edition = "2024"
@@ -13,4 +13,10 @@ name = "a2g_lib" # must differ from the binary, or their files collide on Window
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = "0.3"

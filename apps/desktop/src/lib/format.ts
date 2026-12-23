@@ -1,9 +1,13 @@
 /* Unit conversion and readout formatting shared by every control. */
 
-const mac = /Mac/.test(navigator.platform);
-/** A shortcut as the platform writes it: "⌘E" or "Ctrl+E". */
-export const shortcut = (key: string, shift = false) =>
-  mac ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`;
+import { keysOn, type Shortcut } from "./command-list";
+
+export const mac = /Mac/.test(navigator.platform);
+/** The shortcut of a command as the platform writes it: "⇧⌘Z" or "Ctrl+Shift+Z". */
+export function shortcut(command: Shortcut): string | undefined {
+  const [keys] = keysOn(mac ? "mac" : "windows", command);
+  return mac ? keys?.replace("Cmd+Shift+", "⇧⌘").replace("Cmd+", "⌘") : keys;
+}
 
 /** A mouse action with Alt held, the same way. */
 export const alt = (action: string) => (mac ? `⌥-${action}` : `Alt+${action}`);

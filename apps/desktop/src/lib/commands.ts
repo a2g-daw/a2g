@@ -18,6 +18,8 @@ import {
   splitClips,
   splittable,
 } from "./clip-edit";
+import { COMMANDS } from "./command-list";
+import { desktop } from "./desktop";
 import { shortcut } from "./format";
 import { history } from "./history.svelte";
 import { count, deleteNotes, nudgeNotes, targets } from "./note-drag.svelte";
@@ -77,36 +79,37 @@ export function run(command: Command) {
 }
 
 export const commands = {
-  new: { name: () => "New project", run: () => project.new() },
-  open: { name: () => "Open a project", keys: shortcut("O"), run: () => project.open() },
-  save: { name: () => "Save the project", keys: shortcut("S"), run: () => project.save() },
+  new: { name: () => "New project", keys: desktop ? shortcut(COMMANDS.new) : undefined, run: () => project.new() },
+  open: { name: () => "Open a project", keys: shortcut(COMMANDS.open), run: () => project.open() },
+  save: { name: () => "Save the project", keys: shortcut(COMMANDS.save), run: () => project.save() },
+  saveAs: { name: () => "Save the project to another file", keys: shortcut(COMMANDS.saveAs), run: () => project.save(true) },
   undo: {
     name: () => (history.undoLabel ? `Undo ${history.undoLabel}` : "Undo"),
-    keys: shortcut("Z"),
+    keys: shortcut(COMMANDS.undo),
     blocked: () => (history.undoLabel ? undefined : "Nothing to undo"),
     run: () => history.undo(),
   },
   redo: {
     name: () => (history.redoLabel ? `Redo ${history.redoLabel}` : "Redo"),
-    keys: shortcut("Z", true),
+    keys: shortcut(COMMANDS.redo),
     blocked: () => (history.redoLabel ? undefined : "Nothing to redo"),
     run: () => history.redo(),
   },
   cut: {
     name: named("Cut"),
-    keys: shortcut("X"),
+    keys: shortcut(COMMANDS.cut),
     blocked: () => (onNotes() ? notesBlocked("cut") : clipsBlocked("cut")),
     run: () => (onNotes() ? cutNotes() : cutClips()),
   },
   copy: {
     name: named("Copy"),
-    keys: shortcut("C"),
+    keys: shortcut(COMMANDS.copy),
     blocked: () => (onNotes() ? notesBlocked("copy") : clipsBlocked("copy")),
     run: () => (onNotes() ? copyNotes() : copyClips()),
   },
   paste: {
     name: () => (onNotes() ? "Paste notes" : count("Paste", Math.max(1, clipboard.clips.length), "clip")) + " at the playhead",
-    keys: shortcut("V"),
+    keys: shortcut(COMMANDS.paste),
     blocked: () => (onNotes() ? pasteNotesBlocked() : pasteBlocked()),
     run: () => (onNotes() ? pasteNotes() : pasteClips()),
   },
@@ -118,25 +121,25 @@ export const commands = {
   },
   split: {
     name: () => `${count("Split", Math.max(1, splittable().length), "clip")} at the playhead`,
-    keys: shortcut("E"),
+    keys: shortcut(COMMANDS.split),
     blocked: splitBlocked,
     run: splitClips,
   },
   duplicate: {
     name: named("Duplicate"),
-    keys: shortcut("D"),
+    keys: shortcut(COMMANDS.duplicate),
     blocked: () => (onNotes() ? notesBlocked("duplicate") : duplicateBlocked()),
     run: () => (onNotes() ? duplicateNotes() : duplicateClips()),
   },
   selectAll: {
     name: () => (inPianoRoll() ? "Select all notes in the clip" : "Select all clips"),
-    keys: shortcut("A"),
+    keys: shortcut(COMMANDS.selectAll),
     blocked: () => (inPianoRoll() ? selectAllBlocked() : selectAllClipsBlocked()),
     run: () => (inPianoRoll() ? selectAllNotes() : selectAllClips()),
   },
   quantize: {
     name: () => `Quantize ${notesBlocked("quantize") ? "the whole clip" : "selected notes"} to ${gridName()}`,
-    keys: "Q",
+    keys: shortcut(COMMANDS.quantize),
     blocked: () =>
       editingNotes() ? quantizeBlocked() : "Open a MIDI or instrument track in the Piano Roll first",
     run: quantizeNotes,

@@ -1,5 +1,6 @@
 /* The open project file: new, open, save, and whether there are unsaved edits. */
 
+import { desktop, openFile, saveFile, saveFileAs } from "./desktop";
 import { history } from "./history.svelte";
 import { PALETTE } from "./palette";
 import {
@@ -35,9 +36,15 @@ type Answer = "save" | "discard" | "cancel";
 const firstTrack = () =>
   new Track({ id: newTrackId(), name: "MIDI 1", kind: "midi", color: PALETTE[0], volume: 1, pan: 0 });
 
-/** Lets the user pick a file. Resolves to undefined if they do not. */
-function pickFile(): Promise<File | undefined> {
-  return new Promise((resolve) => {
+const baseName = (path: string) => path.replace(/^.*[\\/]/, "");
+
+/** Lets the user pick a file and reads it. Resolves to undefined if they do not. */
+async function pickFile(): Promise<{ name: string; text: string; path?: string } | undefined> {
+  if (desktop) {
+    const file = await openFile();
+    return file ? { ...file, name: baseName(file.path) } : undefined;
+  }
+  const file = await new Promise<File | undefined>((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = ".a2g";
@@ -51,6 +58,12 @@ function pickFile(): Promise<File | undefined> {
     document.body.append(input); // some browsers ignore an input outside the page
     input.click();
   });
+  if (!file) return;
+  const text = await file.text().catch((e) => {
+    console.warn(e);
+    throw `Cannot open ${file.name}: the file could not be read`;
+  });
+  return { name: file.name, text };
 }
 
 function download(name: string, text: string) {
@@ -71,6 +84,10 @@ class Project {
   question = $state.raw<{ answer: (a: Answer) => void } | null>(null);
   /** True for a project that came from a file, which has its own view. */
   opened = $state(false);
+  /** The file on disk, in the desktop app. Unset until the project was opened or saved. */
+  #path: string | undefined;
+  /** A file dialog is up or a file is being written, so nothing else may start. */
+  #busy = false;
   #meta = $state.raw(NEW_META);
   /** The project without its view, because looking around is not an edit. */
   #text = $derived(serializeProject(this.#meta, this.sampleRate));
@@ -86,36 +103,65 @@ class Project {
     return this.#text !== this.#saved;
   }
 
-  save() {
-    if (history.busy) return;
-    download(this.fileName, serializeProject(this.#meta, this.sampleRate, takeView()));
-    this.#saved = this.#text;
+  /** Saves the project: in the desktop app to its file, or to one that the user picks if
+      it has none or if `elsewhere`; in a browser as a download. False if it was not saved. */
+  async save(elsewhere = false): Promise<boolean> {
+    if (history.busy || this.#busy) return false;
+    const saved = this.#text; // edits made meanwhile are not in the file
+    const text = serializeProject(this.#meta, this.sampleRate, takeView());
+    if (desktop) {
+      this.#busy = true;
+      try {
+        if (this.#path && !elsewhere) await saveFile(this.#path, text);
+        else {
+          const path = await saveFileAs(this.fileName, text);
+          if (!path) return false;
+          this.#path = path;
+          this.fileName = baseName(path);
+        }
+      } catch (e) {
+        notice.show(`Not saved. ${this.fileName}: ${e}`, LONG_MS);
+        return false;
+      } finally {
+        this.#busy = false;
+      }
+    } else download(this.fileName, text);
+    this.#saved = saved;
     if (this.#upgraded) {
       const now = `Saved ${this.fileName} in the current format (${FORMAT_VERSION})`;
       notice.show(`${now}. Older versions of A2G can no longer open it.`, LONG_MS);
     } else notice.show(`Saved ${this.fileName}`);
     this.#upgraded = false;
+    return true;
   }
 
   async open() {
-    if (this.question) return;
-    const file = await pickFile();
+    if (this.question || this.#busy) return;
+    let file: { name: string; text: string; path?: string } | undefined;
+    this.#busy = desktop; // not every browser tells when its dialog is cancelled
+    try {
+      file = await pickFile();
+    } catch (e) {
+      return notice.show(String(e), LONG_MS);
+    } finally {
+      this.#busy = false;
+    }
     if (!file) return;
     let loaded: LoadedProject;
     try {
-      loaded = parseProject(await file.text());
+      loaded = parseProject(file.text);
     } catch (e) {
       const reason = e instanceof FileError ? e.message : "the file could not be read";
       if (!(e instanceof FileError)) console.warn(e);
       return notice.show(`Cannot open ${file.name}: ${reason}`, LONG_MS);
     }
     if (!(await this.#mayReplace())) return;
-    this.#replace(loaded, `${file.name.replace(/\.[^.]*$/, "")}.a2g`, true);
+    this.#replace(loaded, file.path ? file.name : `${file.name.replace(/\.[^.]*$/, "")}.a2g`, true, file.path);
     notice.show(`Opened ${file.name}`);
   }
 
   async new() {
-    if (this.question || !(await this.#mayReplace())) return;
+    if (this.question || this.#busy || !(await this.#mayReplace())) return;
     this.#replace(
       {
         tracks: [],
@@ -134,16 +180,20 @@ class Project {
     );
   }
 
+  /** Whether the app may close: true once the user has saved or given up unsaved edits. */
+  async mayClose(): Promise<boolean> {
+    return !this.question && !this.#busy && (await this.#mayReplace());
+  }
+
   /** Asks first if there are unsaved edits. False means leave things alone. */
   async #mayReplace(): Promise<boolean> {
     if (!this.dirty) return true;
     const answer = await new Promise<Answer>((answer) => (this.question = { answer }));
     this.question = null;
-    if (answer === "save") this.save();
-    return answer !== "cancel";
+    return answer === "save" ? this.save() : answer === "discard";
   }
 
-  #replace(next: LoadedProject, fileName: string, opened: boolean) {
+  #replace(next: LoadedProject, fileName: string, opened: boolean, path?: string) {
     history.clear();
     reserveIds(next.tracks.flatMap((t) => [t.id, ...t.clips.map((c) => c.id)]));
     tracks.splice(0, tracks.length, ...(next.tracks.length ? next.tracks : [firstTrack()]));
@@ -166,6 +216,7 @@ class Project {
     this.#upgraded = next.upgraded;
     this.sampleRate = next.sampleRate;
     this.fileName = fileName;
+    this.#path = path;
     this.#saved = this.#text;
     this.loads++;
   }

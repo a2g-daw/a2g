@@ -1,14 +1,18 @@
 <script lang="ts">
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { untrack } from "svelte";
   import Arrangement from "./lib/Arrangement.svelte";
   import Inspector from "./lib/Inspector.svelte";
   import Mixer from "./lib/Mixer.svelte";
   import PianoRoll from "./lib/PianoRoll.svelte";
-  import { arrowsMove, commands, editingNotes, inPianoRoll, nudge, run } from "./lib/commands";
+  import { arrowsMove, commands, editingNotes, inPianoRoll, nudge, run, type Command } from "./lib/commands";
+  import type { CommandId } from "./lib/command-list";
+  import { desktop, editText } from "./lib/desktop";
   import { alt, formatPosition, pitchName, shifted } from "./lib/format";
   import Grids from "./lib/Grids.svelte";
   import { history, toggleArm, toggleMute, toggleSolo } from "./lib/history.svelte";
   import { addMarker } from "./lib/markers";
+  import { installMenus } from "./lib/menu";
   import { noteDrag } from "./lib/note-drag.svelte";
   import { clipDrag } from "./lib/clip-drag.svelte";
   import { clipMarquee } from "./lib/clip-marquee.svelte";
@@ -19,6 +23,7 @@
   import { applyView, DEFAULT_LOWER_HEIGHT, storedView, storeView, viewSettings } from "./lib/view-store";
   import { project } from "./lib/project.svelte";
   import SaveDialog from "./lib/SaveDialog.svelte";
+  import ShortcutsDialog from "./lib/ShortcutsDialog.svelte";
   import { trackDrag } from "./lib/track-drag.svelte";
   import Toolbar from "./lib/Toolbar.svelte";
   import TransportBar from "./lib/TransportBar.svelte";
@@ -57,14 +62,19 @@
     resize(height + dir * 20);
   }
 
-  const isTyping = (e: Event) =>
-    e.target instanceof HTMLElement &&
-    (e.target.isContentEditable || e.target.matches("input:not([type=range]), textarea, select"));
+  let listingShortcuts = $state(false);
+  /** A dialog is up, which has the keys and the menus wait for. */
+  const asking = $derived(project.question !== null || listingShortcuts);
+
+  const isTextField = (el: EventTarget | null) =>
+    el instanceof HTMLElement &&
+    (el.isContentEditable || el.matches("input:not([type=range]), textarea, select"));
+  const isTyping = (e: Event) => isTextField(e.target);
 
   /* Space always means play/stop, even with a button focused (Enter still
      presses buttons), so it is caught before any control sees it. */
   function space(e: KeyboardEvent) {
-    if (e.code !== "Space" || isTyping(e) || project.question) return;
+    if (e.code !== "Space" || isTyping(e) || asking) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.type === "keydown" && !e.repeat) transport.togglePlay();
@@ -109,17 +119,41 @@
       : "Double-click in a clip to add a note";
   });
 
-  /** Save and open work even while a name is being typed; that is confirmed
-      first. Always handled, or the browser would save or open a web page. */
-  function fileKeys(e: KeyboardEvent) {
-    const k = e.key.toLowerCase();
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (k !== "s" && k !== "o")) return;
-    e.preventDefault();
-    if (e.repeat || history.busy || project.question) return;
-    if (isTyping(e)) (e.target as HTMLElement).blur();
-    if (k === "s") project.save();
-    else project.open();
+  /** The file commands work even while a name is being typed; that is confirmed first. */
+  function runOnFile(command: Command) {
+    if (isTextField(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    run(command);
   }
+  /** Always handled, or the browser would save or open a web page. */
+  function fileKeys(e: KeyboardEvent) {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const command = e.shiftKey
+      ? { s: desktop && commands.saveAs }[k]
+      : { s: commands.save, o: commands.open, n: desktop && commands.new }[k];
+    if (!command) return;
+    e.preventDefault();
+    if (!e.repeat && !asking) runOnFile(command);
+  }
+  function runFromMenu(id: CommandId) {
+    if (id === "quit") return getCurrentWindow().close(); // asks about unsaved edits
+    if (asking) return;
+    if (id === "shortcuts") listingShortcuts = true;
+    else if (id === "zoomIn") zoomTime(ZOOMS[0].step);
+    else if (id === "zoomOut") zoomTime(1 / ZOOMS[0].step);
+    else if (id === "fit") fit();
+    else if (id === "new" || id === "open" || id === "save" || id === "saveAs") runOnFile(commands[id]);
+    else if (isTextField(document.activeElement)) editText(id);
+    else run(commands[id]);
+  }
+  $effect(() => {
+    if (!desktop) return;
+    installMenus(runFromMenu).catch((e) => notice.show(`The menus could not be set up: ${e}`));
+    const listening = getCurrentWindow().onCloseRequested(async (e) => {
+      if (!(await project.mayClose())) e.preventDefault();
+    });
+    return () => listening.then((stop) => stop());
+  });
   function commandKeys(e: KeyboardEvent) {
     if (isTyping(e) || e.altKey || !(e.metaKey || e.ctrlKey)) return;
     const k = e.key.toLowerCase();
@@ -138,14 +172,22 @@
   }
   // The editor that the zoom keys act on.
   const inRoll = $derived(inPianoRoll());
+  function zoomTime(factor: number) {
+    if (inRoll) roll?.zoom("time", factor);
+    else arrangement.zoomBy(factor);
+  }
+  function fit() {
+    if (inRoll) roll?.fitClip();
+    else arrangement.fitProject();
+  }
   /** G and H zoom out and in; with Shift, the piano roll's rows. */
   function zoomKey(e: KeyboardEvent): boolean {
     const k = e.key.toLowerCase();
     if (k !== "g" && k !== "h") return false;
     const z = ZOOMS[e.shiftKey ? 1 : 0];
     const factor = k === "h" ? z.step : 1 / z.step;
-    if (inRoll) roll?.zoom(z.axis, factor);
-    else if (!e.shiftKey) arrangement.zoomBy(factor);
+    if (!e.shiftKey) zoomTime(factor);
+    else if (inRoll) roll?.zoom(z.axis, factor);
     return true;
   }
   const ARROWS: Record<string, [number, number]> = {
@@ -164,7 +206,7 @@
   }
   function shortcuts(e: KeyboardEvent) {
     fileKeys(e);
-    if (e.defaultPrevented || project.question) return; // the dialog has its own keys
+    if (e.defaultPrevented || asking) return; // the dialog has its own keys
     commandKeys(e);
     if (isTyping(e) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLInputElement) return; // sliders own their arrow keys
@@ -180,8 +222,7 @@
     else if (e.shiftKey && e.key.toLowerCase() === "m") history.busy || addMarker();
     else if (e.key === "l") transport.toggleLoop();
     else if (e.key === "c") transport.metronome = !transport.metronome;
-    else if (e.key === "f" && inRoll) roll?.fitClip();
-    else if (e.key === "f") arrangement.fitProject();
+    else if (e.key === "f") fit();
     else if (e.key === "m") toggleMute(track);
     else if (e.key === "s") toggleSolo(track);
     else if (e.key === "r") toggleArm(track);
@@ -320,6 +361,7 @@
     <span class={["right", { notice: notice.text }]} role="status">{notice.text || "No extensions loaded"}</span>
   </footer>
   {#if project.question}<SaveDialog />{/if}
+  {#if listingShortcuts}<ShortcutsDialog onclose={() => (listingShortcuts = false)} />{/if}
 </div>
 
 <style>
