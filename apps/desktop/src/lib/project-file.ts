@@ -19,6 +19,7 @@ export const DEFAULT_MASTER = {
   pan: MASTER.pan.default,
   muted: MASTER.muted.default,
 };
+export const DEFAULT_METRONOME = schema.properties.metronome.properties.enabled.default;
 export const DEFAULT_SAMPLE_RATE = 44100;
 const ROUNDING = 1e-6; // beats that two edges may differ by and still meet
 
@@ -38,6 +39,7 @@ interface ProjectFile {
   markers?: { number: number; position: number }[];
   master?: Partial<typeof DEFAULT_MASTER>;
   meta?: Meta;
+  metronome?: { enabled?: boolean };
   musical: {
     sampleRate?: number;
     tempo: number;
@@ -72,6 +74,7 @@ export interface LoadedProject {
   master: typeof DEFAULT_MASTER;
   markers: Marker[];
   loop: { start: number; end: number; enabled: boolean } | null;
+  metronome: boolean;
   tempo: number;
   sampleRate: number;
   meta: Meta;
@@ -93,7 +96,7 @@ const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
 /** The open project as the text of an `.a2g` file. The same project always
     gives the same text. */
 export function serializeProject(meta: Meta, sampleRate: number): string {
-  const { region, looping, tempo } = transport;
+  const { region, looping, metronome, tempo } = transport;
   const file: ProjectFile = {
     format: "a2g",
     version: FORMAT_VERSION,
@@ -109,6 +112,7 @@ export function serializeProject(meta: Meta, sampleRate: number): string {
     markers: timeline.markers
       .map(({ number, beat }) => ({ number, position: beat }))
       .sort((a, b) => a.position - b.position || a.number - b.number),
+    metronome: { enabled: metronome },
     master: { volume: master.volume, pan: master.pan, muted: master.muted },
     tracks: tracks.map((t) => ({
       id: t.id,
@@ -232,6 +236,7 @@ export function parseProject(text: string): LoadedProject {
     master: { ...DEFAULT_MASTER, ...file.master },
     markers: markers.map(({ number, position }) => ({ number, beat: position })),
     loop: loop ? { start: loop.start, end: loop.start + loop.duration, enabled: loop.enabled } : null,
+    metronome: file.metronome?.enabled ?? DEFAULT_METRONOME,
     tempo: musical.tempo,
     sampleRate: musical.sampleRate ?? DEFAULT_SAMPLE_RATE,
     meta,

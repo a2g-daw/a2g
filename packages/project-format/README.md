@@ -13,6 +13,7 @@ The `.a2g` project format — the heart of A2G.
 
 | Version | Change |
 | --- | --- |
+| 0.4.0 | Adds the optional `metronome`. Older files are still valid. |
 | 0.3.0 | Adds the optional `height`, `muted`, `solo` and `armed` on tracks, and `master`. Older files are still valid. |
 | 0.2.0 | Adds the optional `markers` and `loop`. Every 0.1.0 file is still valid. |
 | 0.1.0 | First version. |
@@ -21,7 +22,7 @@ New optional fields bump the minor version. A reader accepts files up to its
 own version and refuses newer ones, because it would drop what it does not know.
 The current version is the last part of the schema's `$id`.
 
-## Mixer and track state
+## Mixer, track and metronome state
 
 A project is saved the way it was left, so these are part of the file. All are
 optional to read and always written.
@@ -35,6 +36,7 @@ optional to read and always written.
 | `master.volume` | Stereo Out level, linear gain, 0 to 2 | 0.7 (about -3 dB) |
 | `master.pan` | Stereo Out pan, -1 to 1 | 0 |
 | `master.muted` | Stereo Out mute | `false` |
+| `metronome.enabled` | Metronome on or off | `false` |
 
 ## Formatting
 

@@ -39,9 +39,6 @@
     { label: "Open…", keys: shortcut("O"), run: () => project.open() },
     { label: "Save", keys: shortcut("S"), run: () => project.save() },
   ];
-
-  const undoKeys = shortcut("Z");
-  const redoKeys = shortcut("Z", true);
 </script>
 
 <header class="transport">
@@ -61,20 +58,6 @@
       onclick={toggleFileMenu}>File</button
     >
     <span class="stage">UI preview</span>
-    <div class="history" role="group" aria-label="History">
-      <button
-        aria-label="Undo"
-        title={history.undoLabel ? `Undo ${history.undoLabel} (${undoKeys})` : "Nothing to undo"}
-        disabled={!history.undoLabel}
-        onclick={() => history.undo()}><Icon name="undo" /></button
-      >
-      <button
-        aria-label="Redo"
-        title={history.redoLabel ? `Redo ${history.redoLabel} (${redoKeys})` : "Nothing to redo"}
-        disabled={!history.redoLabel}
-        onclick={() => history.redo()}><Icon name="redo" /></button
-      >
-    </div>
   </div>
 
   <div class="controls" role="group" aria-label="Transport">
@@ -218,28 +201,6 @@
   }
   .stage {
     color: var(--text-faint);
-  }
-
-  .history {
-    display: flex;
-    gap: 2px;
-    margin-left: auto;
-  }
-  .history button {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--r-m);
-    color: var(--text-dim);
-  }
-  .history button:hover:not(:disabled) {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .history button:disabled {
-    color: var(--edge);
-    cursor: default;
   }
 
   :is(.controls, .modes) {

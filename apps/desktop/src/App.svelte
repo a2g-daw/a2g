@@ -4,19 +4,12 @@
   import Inspector from "./lib/Inspector.svelte";
   import Mixer from "./lib/Mixer.svelte";
   import PianoRoll from "./lib/PianoRoll.svelte";
-  import { copyClip, deleteClip, duplicateClip, pasteClip, splitClip } from "./lib/clip-edit";
+  import { commands, editingNotes, run } from "./lib/commands";
   import { alt, formatPosition, pitchName, shifted, shortcut } from "./lib/format";
   import Grids from "./lib/Grids.svelte";
   import { history, toggleArm, toggleMute, toggleSolo } from "./lib/history.svelte";
   import { addMarker } from "./lib/markers";
-  import { deleteNotes, noteDrag } from "./lib/note-drag.svelte";
-  import {
-    copyNotes,
-    duplicateNotes,
-    pasteNotes,
-    quantizeNotes,
-    selectAllNotes,
-  } from "./lib/note-edit";
+  import { noteDrag } from "./lib/note-drag.svelte";
   import { clipDrag } from "./lib/clip-drag.svelte";
   import { previewSound } from "./lib/preview-sound.svelte";
   import { revealTrack } from "./lib/reveal";
@@ -25,6 +18,7 @@
   import { project } from "./lib/project.svelte";
   import SaveDialog from "./lib/SaveDialog.svelte";
   import { trackDrag } from "./lib/track-drag.svelte";
+  import Toolbar from "./lib/Toolbar.svelte";
   import TransportBar from "./lib/TransportBar.svelte";
   import ZoomButtons from "./lib/ZoomButtons.svelte";
 
@@ -38,7 +32,7 @@
 
   const DEFAULT_H = 324;
   const MIN_H = 264; // the mixer's faders stay usable down to here
-  const KEEP_ABOVE = 300; // transport and snap bars plus a usable strip of arrangement
+  const KEEP_ABOVE = 334; // transport bar, toolbar and snap bar plus a usable strip of arrangement
 
   let bottomH = $state(DEFAULT_H);
   let windowH = $state(1000);
@@ -97,7 +91,6 @@
     { axis: "time", label: "Time", hint: "Ctrl or ⌘ + scroll", step: 1.5, keys: ["G", "H"] },
     { axis: "pitch", label: "Pitch", hint: "Shift + Ctrl or ⌘ + scroll", step: 1.25, keys: [shifted("G"), shifted("H")] },
   ] as const;
-  const editingNotes = $derived(view.bottomTab === "pianoroll" && selection.track.kind !== "audio");
   const noteInfo = $derived.by(() => {
     const picked = selection.track.clips.flatMap((c) =>
       c.audibleNotes
@@ -111,12 +104,6 @@
       : "Double-click in a clip to add a note";
   });
 
-  // Working in the piano roll, commands never fall through to the clip.
-  const onNotes = $derived(editingNotes && selection.scope === "notes");
-  /** Runs an edit, unless a drag is still going on. */
-  function edit(command: () => void) {
-    if (!history.busy) command();
-  }
   /** Save and open work even while a name is being typed; that is confirmed
       first. Always handled, or the browser would save or open a web page. */
   function fileKeys(e: KeyboardEvent) {
@@ -131,20 +118,20 @@
   function commandKeys(e: KeyboardEvent) {
     if (isTyping(e) || e.altKey || !(e.metaKey || e.ctrlKey)) return;
     const k = e.key.toLowerCase();
-    if (k === "z" && !e.shiftKey) history.undo();
-    else if (k === "z" || (k === "y" && e.ctrlKey)) history.redo();
+    if (k === "z" && !e.shiftKey) run(commands.undo);
+    else if (k === "z" || (k === "y" && e.ctrlKey)) run(commands.redo);
     else if (e.shiftKey) return;
-    else if (k === "a" && editingNotes) edit(selectAllNotes);
-    else if (k === "c") edit(onNotes ? copyNotes : copyClip);
+    else if (k === "a" && editingNotes()) run(commands.selectAll);
+    else if (k === "c") run(commands.copy);
     else if (!"edv".includes(k)) return;
     else if (e.repeat) e.preventDefault(); // holding a key adds one copy, not many
-    else if (k === "e") edit(splitClip);
-    else if (k === "d") edit(onNotes ? duplicateNotes : duplicateClip);
-    else edit(onNotes ? pasteNotes : pasteClip);
+    else if (k === "e") run(commands.split);
+    else if (k === "d") run(commands.duplicate);
+    else run(commands.paste);
     e.preventDefault();
   }
   // The editor that the zoom keys act on.
-  const inRoll = $derived(editingNotes && view.editor === "pianoroll");
+  const inRoll = $derived(editingNotes() && view.editor === "pianoroll");
   /** G and H zoom out and in; with Shift, the piano roll's rows. */
   function zoomKey(e: KeyboardEvent): boolean {
     const k = e.key.toLowerCase();
@@ -169,9 +156,9 @@
     else if (e.key === "Escape") {
       const dragging = clipDrag.cancel() || noteDrag.cancel() || trackDrag.cancel();
       if (!dragging) selection.noteIds = new Set();
-    } else if (e.key === "Delete" || e.key === "Backspace") edit(onNotes ? deleteNotes : deleteClip);
-    else if (e.key === "q" && editingNotes) edit(quantizeNotes);
-    else if (e.shiftKey && e.key.toLowerCase() === "m") edit(addMarker);
+    } else if (e.key === "Delete" || e.key === "Backspace") run(commands.delete);
+    else if (e.key === "q" && editingNotes()) run(commands.quantize);
+    else if (e.shiftKey && e.key.toLowerCase() === "m") history.busy || addMarker();
     else if (e.key === "l") transport.toggleLoop();
     else if (e.key === "c") transport.metronome = !transport.metronome;
     else if (e.key === "f" && inRoll) roll?.fitClip();
@@ -196,6 +183,7 @@
 
 <div class="app" style="--focus-track:{selection.track.color}">
   <TransportBar />
+  <Toolbar />
 
   <div class="main">
     <Inspector />
@@ -228,14 +216,9 @@
       <button aria-pressed={view.bottomTab === "pianoroll"} onclick={() => (view.bottomTab = view.editor = "pianoroll")}>
         Piano Roll
       </button>
-      {#if editingNotes}
+      {#if editingNotes()}
         <div class="grids" role="group" aria-label="Grid">
           <Grids label="Grid" value={view.grid} onPick={(beats) => (view.grid = beats)} />
-          <button
-            class="quantize"
-            title="Snap the selected notes, or the whole clip, to the grid (Q)"
-            onclick={() => edit(quantizeNotes)}>Quantize</button
-          >
         </div>
         {#if roll}
           <div class="zooms" role="group" aria-label="Piano roll zoom">
@@ -393,17 +376,6 @@
   }
   .zooms span:not(:first-child) {
     margin-left: 10px;
-  }
-  .tabs .grids .quantize {
-    height: 20px;
-    padding: 0 7px;
-    border: none;
-    border-radius: var(--r-s);
-    margin-left: 8px;
-    background: var(--raised);
-  }
-  .tabs .grids .quantize:hover {
-    background: var(--hover);
   }
   .note-info {
     align-self: center;

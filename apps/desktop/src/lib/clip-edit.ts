@@ -1,7 +1,9 @@
 /* One-off clip edits: split, duplicate, copy, paste, create and delete.
-   Clips on a lane never overlap, so everything placed goes through fit(). */
+   Clips on a lane never overlap, so everything placed goes through fit().
+   Each "...Blocked" says why its command cannot run now, for the toolbar and for
+   the message when the shortcut is used anyway. */
 
-import { BEATS_PER_BAR, Clip, newClipId, notice, selection, TICKS_PER_BEAT, TOTAL_BEATS, transport } from "./state.svelte";
+import { BEATS_PER_BAR, Clip, clipboard, newClipId, notice, selection, TICKS_PER_BEAT, TOTAL_BEATS, transport } from "./state.svelte";
 import type { ClipInit, Note, Track } from "./state.svelte";
 import { history } from "./history.svelte";
 
@@ -45,24 +47,31 @@ export const contentsOf = ({ name, source, start, duration, offset, notes }: Cli
   notes,
 });
 
+function placeBlocked(track: Track, init: ClipInit): string | undefined {
+  if (!accepts(track, init)) return refusal(init);
+  if (fit(track, init.duration, 0) === null) return `No room on ${track.name} for ${init.name}`;
+}
 /** Adds a copy of `init` near `wanted` and selects it. */
 function place(label: string, track: Track, init: ClipInit, wanted: number) {
-  if (!accepts(track, init)) return notice.show(refusal(init));
   const start = fit(track, init.duration, wanted);
-  if (start === null) return notice.show(`No room on ${track.name} for ${init.name}`);
+  if (start === null) return;
   const clip = new Clip(newClipId(), { ...init, start });
   history.run({ label }, () => (track.clips = [...track.clips, clip]));
   selection.selectClip(track, clip);
 }
 
+export function splitBlocked(): string | undefined {
+  const { clip } = selection;
+  if (!clip) return "Select a clip to split";
+  const at = toTick(transport.position) - clip.start;
+  if (at < TICK || at > clip.duration - TICK) return "Move the playhead inside the selected clip to split it";
+}
 /** Cuts the selected clip in two at the playhead and selects the later part. */
 export function splitClip() {
+  const blocked = splitBlocked();
   const { clip, track } = selection;
-  if (!clip) return notice.show("Select a clip to split");
+  if (blocked || !clip) return notice.show(blocked ?? "");
   const at = toTick(transport.position) - clip.start;
-  if (at < TICK || at > clip.duration - TICK) {
-    return notice.show("Move the playhead inside the selected clip to split it");
-  }
   // A note across the cut becomes two notes, one on each side.
   const left: Note[] = [];
   const right: Note[] = [];
@@ -90,25 +99,34 @@ export function splitClip() {
   selection.selectClip(track, later);
 }
 
-export function duplicateClip() {
+export function duplicateBlocked(): string | undefined {
   const { clip, track } = selection;
-  if (!clip) return notice.show("Select a clip to duplicate");
+  return clip ? placeBlocked(track, contentsOf(clip)) : "Select a clip to duplicate";
+}
+export function duplicateClip() {
+  const blocked = duplicateBlocked();
+  const { clip, track } = selection;
+  if (blocked || !clip) return notice.show(blocked ?? "");
   place("Duplicate clip", track, contentsOf(clip), end(clip));
 }
 
-let copied: ClipInit | null = null;
-
+export const copyBlocked = () => (selection.clip ? undefined : "Select a clip to copy");
 export function copyClip() {
-  if (!selection.clip) return notice.show("Select a clip to copy");
-  copied = contentsOf(selection.clip); // note arrays never change in place
-  notice.show(`Copied ${copied.name}`);
+  const { clip } = selection;
+  if (!clip) return notice.show(copyBlocked() ?? "");
+  clipboard.clip = contentsOf(clip); // note arrays never change in place
+  notice.show(`Copied ${clip.name}`);
 }
+export const pasteBlocked = () =>
+  clipboard.clip ? placeBlocked(selection.track, clipboard.clip) : "No clip copied yet";
 /** Pastes onto the selected track, at the playhead or the nearest gap to it. */
 export function pasteClip() {
-  if (!copied) return notice.show("No clip copied yet");
-  place("Paste clip", selection.track, copied, toTick(transport.position));
+  const blocked = pasteBlocked();
+  if (blocked || !clipboard.clip) return notice.show(blocked ?? "");
+  place("Paste clip", selection.track, clipboard.clip, toTick(transport.position));
 }
 
+export const deleteBlocked = () => (selection.clip ? undefined : "Select a clip to delete");
 export function deleteClip() {
   history.run({ label: "Delete clip" }, () => selection.removeClip());
 }

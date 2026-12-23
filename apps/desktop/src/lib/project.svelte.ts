@@ -2,7 +2,14 @@
 
 import { history } from "./history.svelte";
 import { PALETTE } from "./palette";
-import { DEFAULT_MASTER, DEFAULT_SAMPLE_RATE, FileError, parseProject, serializeProject } from "./project-file";
+import {
+  DEFAULT_MASTER,
+  DEFAULT_METRONOME,
+  DEFAULT_SAMPLE_RATE,
+  FileError,
+  parseProject,
+  serializeProject,
+} from "./project-file";
 import type { LoadedProject, Meta } from "./project-file";
 import {
   DEFAULT_TEMPO,
@@ -104,6 +111,7 @@ class Project {
         master: DEFAULT_MASTER,
         markers: [],
         loop: null,
+        metronome: DEFAULT_METRONOME,
         tempo: DEFAULT_TEMPO,
         sampleRate: DEFAULT_SAMPLE_RATE,
         meta: NEW_META,
@@ -130,6 +138,7 @@ class Project {
     Object.assign(transport, { playing: false, recording: false, position: 0, tempo: next.tempo });
     transport.region = next.loop && { start: next.loop.start, end: next.loop.end };
     transport.looping = next.loop?.enabled ?? false;
+    transport.metronome = next.metronome;
     selection.selectTrack(tracks[0].id);
     selection.deselectClip();
     this.#meta = next.meta;

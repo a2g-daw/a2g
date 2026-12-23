@@ -17,6 +17,13 @@
     metronome: { fill: false, d: "M5.7 2.6h4.6l2.4 10.8H3.3zM4 10.4h8M8 10.4l4.4-6.2" },
     fit: { fill: false, d: "M2.5 3.5v9M13.5 3.5v9M5 8h6M6.8 6.2L5 8l1.8 1.8M9.2 6.2L11 8L9.2 9.8" },
     magnet: { fill: false, d: "M3.2 2.8v5.4a4.8 4.8 0 0 0 9.6 0V2.8H9.6v5.4a1.6 1.6 0 0 1-3.2 0V2.8zM3.2 5.6h3.2M9.6 5.6h3.2" },
+    copy: { fill: false, d: "M5.8 5.8h7.4v7.4H5.8zM3.6 10.2h-.8V2.8h7.4v.8" },
+    paste: { fill: false, d: "M5.6 3.6H3.4v9.8h9.2V3.6h-2.2M5.8 2.4h4.4v2.4H5.8zM6 8h4M6 10.6h4" },
+    delete: { fill: false, d: "M2.8 4.4h10.4M6 4.2V2.6h4v1.6M4.2 4.6l.6 8.8h6.4l.6-8.8M6.9 7.2v3.6M9.1 7.2v3.6" },
+    split: { fill: false, d: "M5.6 4.4h-3v7.2h3M10.4 4.4h3v7.2h-3M8 2.2v11.6" },
+    duplicate: { fill: false, d: "M2.2 4.8h5v6.4h-5zM9.4 8h4.4M11.6 5.8v4.4" },
+    selectAll: { fill: false, d: "M2.6 5V2.6H5M11 2.6h2.4V5M13.4 11v2.4H11M5 13.4H2.6V11M5.6 6.4h4.8M5.6 9.6h4.8" },
+    quantize: { fill: false, d: "M3 2.6v10.8M8 2.6v10.8M13 2.6v10.8M3 5.4h3M8 8h3M3 10.6h3" },
     plus: { fill: false, d: "M4 8h8M8 4v8" },
   };
   export type IconName = keyof typeof icons;

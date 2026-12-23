@@ -166,7 +166,7 @@
       "type": "object"
     }
   },
-  "$id": "https://a2g.dev/schema/project/0.3.0",
+  "$id": "https://a2g.dev/schema/project/0.4.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "An A2G project file (.a2g). Plain JSON, deterministic formatting: stable key order, one element per block, so Git diffs stay readable.",
@@ -241,6 +241,17 @@
         },
         "title": {
           "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "metronome": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Whether the metronome clicks during playback.",
+          "type": "boolean"
         }
       },
       "type": "object"

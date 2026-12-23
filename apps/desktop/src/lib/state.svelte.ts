@@ -243,6 +243,14 @@ class Selection {
 
 export const selection = new Selection();
 
+/** What was last copied. Clips and notes are kept apart. */
+class Clipboard {
+  clip = $state.raw<ClipInit | null>(null);
+  /** Starts are counted from the first note. */
+  notes = $state.raw<readonly Omit<Note, "id">[]>([]);
+}
+export const clipboard = new Clipboard();
+
 /** A short message in the status bar, mostly for why a command did nothing. */
 class Notice {
   text = $state("");
