@@ -1,1 +1,219 @@
-{"$defs":{"clip":{"additionalProperties":false,"properties":{"duration":{"description":"Length in beats.","exclusiveMinimum":0,"type":"number"},"id":{"minLength":1,"type":"string"},"name":{"type":"string"},"notes":{"description":"MIDI clips: the notes in this clip.","items":{"$ref":"#/$defs/note"},"type":"array"},"offset":{"default":0,"minimum":0,"type":"number"},"source":{"description":"Audio clips: path of the source file, relative to the project.","type":"string"},"start":{"description":"Position in beats from the project start.","minimum":0,"type":"number"}},"required":["id","start","duration"],"type":"object"},"note":{"additionalProperties":false,"properties":{"duration":{"exclusiveMinimum":0,"type":"number"},"pitch":{"maximum":127,"minimum":0,"type":"integer"},"start":{"description":"Beats from the clip start.","minimum":0,"type":"number"},"velocity":{"default":100,"maximum":127,"minimum":1,"type":"integer"}},"required":["pitch","start","duration"],"type":"object"},"track":{"additionalProperties":false,"properties":{"clips":{"items":{"$ref":"#/$defs/clip"},"type":"array"},"color":{"pattern":"^#[0-9a-fA-F]{6}$","type":"string"},"id":{"minLength":1,"type":"string"},"kind":{"enum":["audio","midi","instrument"],"type":"string"},"name":{"type":"string"},"pan":{"maximum":1,"minimum":-1,"type":"number"},"volume":{"maximum":1,"minimum":0,"type":"number"}},"required":["id","name","kind","clips"],"type":"object"}},"$id":"https://a2g.dev/schema/project/0.1.0","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"An A2G project file (.a2g). Plain JSON, deterministic formatting: stable key order, one element per block, so Git diffs stay readable.","properties":{"format":{"const":"a2g"},"meta":{"additionalProperties":false,"properties":{"createdWith":{"type":"string"},"notes":{"type":"string"},"title":{"type":"string"}},"type":"object"},"musical":{"additionalProperties":false,"properties":{"sampleRate":{"enum":[44100,48000,88200,96000,192000],"type":"integer"},"tempo":{"description":"Beats per minute.","exclusiveMinimum":0,"type":"number"},"timeSignature":{"additionalProperties":false,"properties":{"denominator":{"enum":[1,2,4,8,16],"type":"integer"},"numerator":{"minimum":1,"type":"integer"}},"required":["numerator","denominator"],"type":"object"}},"required":["tempo","timeSignature"],"type":"object"},"tracks":{"items":{"$ref":"#/$defs/track"},"type":"array"},"version":{"description":"Schema version this file conforms to.","pattern":"^\\d+\\.\\d+\\.\\d+$","type":"string"}},"required":["format","version","musical","tracks"],"title":"A2G Project","type":"object"}
+{
+  "$defs": {
+    "clip": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "description": "Length in beats.",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "description": "MIDI clips: the notes in this clip.",
+          "items": {
+            "$ref": "#/$defs/note"
+          },
+          "type": "array"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "type": "number"
+        },
+        "source": {
+          "description": "Audio clips: path of the source file, relative to the project.",
+          "type": "string"
+        },
+        "start": {
+          "description": "Position in beats from the project start.",
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "start",
+        "duration"
+      ],
+      "type": "object"
+    },
+    "note": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "pitch": {
+          "maximum": 127,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "Beats from the clip start.",
+          "minimum": 0,
+          "type": "number"
+        },
+        "velocity": {
+          "default": 100,
+          "maximum": 127,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pitch",
+        "start",
+        "duration"
+      ],
+      "type": "object"
+    },
+    "track": {
+      "additionalProperties": false,
+      "properties": {
+        "clips": {
+          "items": {
+            "$ref": "#/$defs/clip"
+          },
+          "type": "array"
+        },
+        "color": {
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "audio",
+            "midi",
+            "instrument"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pan": {
+          "maximum": 1,
+          "minimum": -1,
+          "type": "number"
+        },
+        "volume": {
+          "maximum": 2,
+          "minimum": 0,
+          "type": "number",
+          "description": "Linear gain. 1.0 = unity (0 dB); 2.0 is about +6 dB."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "clips"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://a2g.dev/schema/project/0.1.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An A2G project file (.a2g). Plain JSON, deterministic formatting: stable key order, one element per block, so Git diffs stay readable.",
+  "properties": {
+    "format": {
+      "const": "a2g"
+    },
+    "meta": {
+      "additionalProperties": false,
+      "properties": {
+        "createdWith": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "musical": {
+      "additionalProperties": false,
+      "properties": {
+        "sampleRate": {
+          "enum": [
+            44100,
+            48000,
+            88200,
+            96000,
+            192000
+          ],
+          "type": "integer"
+        },
+        "tempo": {
+          "description": "Beats per minute.",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "timeSignature": {
+          "additionalProperties": false,
+          "properties": {
+            "denominator": {
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                16
+              ],
+              "type": "integer"
+            },
+            "numerator": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "numerator",
+            "denominator"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "tempo",
+        "timeSignature"
+      ],
+      "type": "object"
+    },
+    "tracks": {
+      "items": {
+        "$ref": "#/$defs/track"
+      },
+      "type": "array"
+    },
+    "version": {
+      "description": "Schema version this file conforms to.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "musical",
+    "tracks"
+  ],
+  "title": "A2G Project",
+  "type": "object"
+}
