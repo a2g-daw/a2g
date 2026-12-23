@@ -1,0 +1,1 @@
+{"description":"The IPC contract between the A2G UI, shell, engine, and plugin host.","license":"GPL-3.0-only","name":"@a2g/protocol","private":true,"type":"module","version":"0.0.0"}

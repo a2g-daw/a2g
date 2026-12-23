@@ -1,0 +1,6 @@
+node_modules/
+dist/
+build/
+target/
+*.a2g.bak
+.DS_Store

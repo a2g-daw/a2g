@@ -1,0 +1,1 @@
+{"description":"MCP server that lets AI agents operate A2G projects through the shared command bus.","license":"GPL-3.0-only","name":"@a2g/mcp-server","private":true,"type":"module","version":"0.0.0"}
