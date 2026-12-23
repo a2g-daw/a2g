@@ -1,0 +1,381 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import Arrangement from "./lib/Arrangement.svelte";
+  import Inspector from "./lib/Inspector.svelte";
+  import Mixer from "./lib/Mixer.svelte";
+  import PianoRoll from "./lib/PianoRoll.svelte";
+  import { formatPosition, pitchName } from "./lib/format";
+  import { history } from "./lib/history.svelte";
+  import { deleteNotes, noteDrag } from "./lib/note-drag.svelte";
+  import { clipDrag } from "./lib/clip-drag.svelte";
+  import { selection, transport, view } from "./lib/state.svelte";
+  import TransportBar from "./lib/TransportBar.svelte";
+  import ZoomButtons from "./lib/ZoomButtons.svelte";
+
+  const DEFAULT_H = 324;
+  const MIN_H = 264; // the mixer's faders stay usable down to here
+  const KEEP_ABOVE = 260; // transport bar plus a usable strip of arrangement
+
+  let bottomH = $state(DEFAULT_H);
+  let windowH = $state(1000);
+  // Clamped on read, so shrinking the window never hides the arrangement.
+  const maxH = $derived(Math.max(MIN_H, windowH - KEEP_ABOVE));
+  const height = $derived(Math.min(maxH, Math.max(MIN_H, bottomH)));
+
+  let grab: { y: number; h: number } | null = null;
+  function grabStart(e: PointerEvent & { currentTarget: HTMLElement }) {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    grab = { y: e.clientY, h: height };
+  }
+  function resizeKey(e: KeyboardEvent) {
+    const dir = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    e.stopPropagation();
+    bottomH = height + dir * 20;
+  }
+
+  const isTyping = (e: Event) =>
+    e.target instanceof HTMLElement &&
+    (e.target.isContentEditable || e.target.matches("input:not([type=range]), textarea, select"));
+
+  /* Space always means play/stop, even with a button focused (Enter still
+     presses buttons), so it is caught before any control sees it. */
+  function space(e: KeyboardEvent) {
+    if (e.code !== "Space" || isTyping(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "keydown" && !e.repeat) transport.togglePlay();
+  }
+  /* A control clicked with the mouse gives focus back, so the next Space or
+     arrow key drives the project rather than lighting up that control. */
+  function releaseFocus(e: MouseEvent) {
+    if (e.detail > 0 && document.activeElement instanceof HTMLElement && !isTyping(e)) {
+      document.activeElement.blur();
+    }
+  }
+  async function stepTrack(by: number) {
+    selection.step(by);
+    await tick();
+    for (const el of document.querySelectorAll(`[data-track="${selection.trackId}"]`)) {
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+  let roll = $state<PianoRoll>();
+  const ZOOMS = [
+    { axis: "time", label: "Time", hint: "Ctrl or ⌘ + scroll", step: 1.5 },
+    { axis: "pitch", label: "Pitch", hint: "Shift + Ctrl or ⌘ + scroll", step: 1.25 },
+  ] as const;
+  const GRIDS = [
+    { label: "1/4", beats: 1 },
+    { label: "1/8", beats: 0.5 },
+    { label: "1/16", beats: 0.25 },
+    { label: "1/32", beats: 0.125 },
+  ];
+  const editingNotes = $derived(view.bottomTab === "pianoroll" && selection.track.kind !== "audio");
+  const noteInfo = $derived.by(() => {
+    const picked = selection.track.clips.flatMap((c) =>
+      c.audibleNotes
+        .filter((n) => selection.noteIds.has(n.id))
+        .map((n) => ({ ...n, at: c.start + n.start })),
+    );
+    if (picked.length > 1) return `${picked.length} notes selected`;
+    const [n] = picked;
+    return n
+      ? `${pitchName(n.pitch)} at ${formatPosition(n.at)}, velocity ${n.velocity}`
+      : "Double-click in a clip to add a note";
+  });
+
+  function deleteSelected() {
+    if (history.busy) return; // not in the middle of a drag
+    // Working in the piano roll, Delete never falls through to the clip.
+    if (editingNotes && selection.scope === "notes") deleteNotes();
+    else history.run({ label: "Delete clip" }, () => selection.removeClip());
+  }
+  function historyKeys(e: KeyboardEvent) {
+    if (isTyping(e) || e.altKey || !(e.metaKey || e.ctrlKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey) history.undo();
+    else if (k === "z" || (k === "y" && e.ctrlKey)) history.redo();
+    else return;
+    e.preventDefault();
+  }
+  function shortcuts(e: KeyboardEvent) {
+    historyKeys(e);
+    if (isTyping(e) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement) return; // sliders own their arrow keys
+    const track = selection.track;
+    if (e.key === "ArrowUp") stepTrack(-1);
+    else if (e.key === "ArrowDown") stepTrack(1);
+    else if (e.repeat) return;
+    else if (e.key === "Escape") {
+      if (!clipDrag.cancel() && !noteDrag.cancel()) selection.noteIds = new Set();
+    } else if (e.key === "Delete" || e.key === "Backspace") deleteSelected();
+    else if (e.key === "m") track.muted = !track.muted;
+    else if (e.key === "s") track.solo = !track.solo;
+    else if (e.key === "r") track.armed = !track.armed;
+    else return;
+    e.preventDefault();
+  }
+</script>
+
+<svelte:window
+  bind:innerHeight={windowH}
+  onkeydowncapture={space}
+  onkeyupcapture={space}
+  onkeydown={shortcuts}
+  onclick={releaseFocus}
+/>
+
+<div class="app" style="--focus-track:{selection.track.color}">
+  <TransportBar />
+
+  <div class="main">
+    <Inspector />
+    <Arrangement />
+  </div>
+
+  <div class="bottom" style="height:{height}px">
+    <!-- A focusable separator is the ARIA window-splitter pattern. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="resizer"
+      role="separator"
+      tabindex="0"
+      aria-label="Resize lower panel"
+      aria-orientation="horizontal"
+      aria-valuemin={MIN_H}
+      aria-valuemax={maxH}
+      aria-valuenow={height}
+      title="Drag to resize. Double-click to reset."
+      onpointerdown={grabStart}
+      onpointermove={(e) => grab && (bottomH = grab.h + grab.y - e.clientY)}
+      onlostpointercapture={() => (grab = null)}
+      ondblclick={() => (bottomH = DEFAULT_H)}
+      onkeydown={resizeKey}
+    ></div>
+    <div class="tabs">
+      <button aria-pressed={view.bottomTab === "mixer"} onclick={() => (view.bottomTab = "mixer")}>
+        Mixer
+      </button>
+      <button aria-pressed={view.bottomTab === "pianoroll"} onclick={() => (view.bottomTab = "pianoroll")}>
+        Piano Roll
+      </button>
+      {#if editingNotes}
+        <div class="grids" role="group" aria-label="Grid">
+          <span>Grid</span>
+          {#each GRIDS as g (g.label)}
+            <button aria-pressed={view.grid === g.beats} onclick={() => (view.grid = g.beats)}>
+              {g.label}
+            </button>
+          {/each}
+        </div>
+        {#if roll}
+          <div class="zooms" role="group" aria-label="Piano roll zoom">
+            {#each ZOOMS as z (z.axis)}
+              <span>{z.label}</span>
+              <ZoomButtons
+                axis={z.axis}
+                hint={z.hint}
+                step={z.step}
+                {...roll.limits(z.axis)}
+                onZoom={(factor) => roll?.zoom(z.axis, factor)}
+              />
+            {/each}
+          </div>
+        {/if}
+        <span class="note-info">{noteInfo}</span>
+      {/if}
+      {#if view.bottomTab === "pianoroll"}
+        <span class="context">
+          <i></i>{selection.track.name}{selection.clip ? ` / ${selection.clip.name}` : ""}
+        </span>
+      {/if}
+    </div>
+    <div class="bottom-body">
+      {#if view.bottomTab === "mixer"}
+        <Mixer />
+      {:else}
+        <PianoRoll bind:this={roll} />
+      {/if}
+    </div>
+  </div>
+
+  <footer class="status">
+    <span>untitled.a2g</span>
+    <span class="keys">
+      <span><kbd>Space</kbd> Play / stop</span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> Select track</span>
+      <span><kbd>M</kbd> Mute</span>
+      <span><kbd>S</kbd> Solo</span>
+      <span><kbd>R</kbd> Arm</span>
+      <span><kbd>Del</kbd> Delete</span>
+    </span>
+    <span class="right">No extensions loaded</span>
+  </footer>
+</div>
+
+<style>
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  .main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .bottom {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  .resizer {
+    position: absolute;
+    z-index: 5;
+    inset: -5px 0 auto;
+    height: 9px;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  .resizer::after {
+    content: "";
+    position: absolute;
+    inset: 4px 0 auto;
+    height: 2px;
+  }
+  .resizer:hover::after,
+  .resizer:active::after,
+  .resizer:focus-visible::after {
+    background: var(--focus-track);
+  }
+  .resizer:focus-visible {
+    outline: none;
+  }
+
+  .tabs {
+    display: flex;
+    align-items: stretch;
+    flex: none;
+    height: 32px;
+    padding: 0 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs button {
+    padding: 0 12px;
+    border-block: 2px solid transparent;
+    font-weight: 500;
+    color: var(--text-dim);
+  }
+  .tabs button:hover {
+    color: var(--text);
+  }
+  .tabs button:focus-visible {
+    outline-offset: -3px;
+  }
+  .tabs button[aria-pressed="true"] {
+    color: var(--text);
+    font-weight: 600;
+    border-bottom-color: var(--focus-track);
+  }
+  .tabs .grids,
+  .zooms {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 18px;
+    padding-left: 18px;
+    border-left: 1px solid var(--line-soft);
+    font-size: var(--fs-small);
+    color: var(--text-faint);
+  }
+  .grids span {
+    margin-right: 6px;
+  }
+  .zooms span:not(:first-child) {
+    margin-left: 10px;
+  }
+  .tabs .grids button {
+    height: 20px;
+    padding: 0 7px;
+    border: none;
+    border-radius: var(--r-s);
+  }
+  .tabs .grids button:hover {
+    background: var(--hover);
+  }
+  .tabs .grids button[aria-pressed="true"] {
+    background: var(--raised);
+    color: var(--text);
+  }
+  .note-info {
+    align-self: center;
+    margin-left: 18px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--fs-small);
+    color: var(--text-faint);
+  }
+  .context {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-left: auto;
+    padding-right: 8px;
+    color: var(--text-dim);
+  }
+  .context i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--focus-track);
+  }
+  .bottom-body {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    height: 26px;
+    flex: none;
+    padding: 0 14px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    color: var(--text-faint);
+    font-size: var(--fs-small);
+    white-space: nowrap;
+  }
+  .status > :first-child,
+  .right {
+    flex: 1 1 0;
+  }
+  .right {
+    text-align: right;
+  }
+  .keys {
+    display: flex;
+    gap: 16px;
+  }
+  kbd {
+    display: inline-block;
+    min-width: 16px;
+    margin-right: 3px;
+    padding: 0 4px;
+    text-align: center;
+    border-radius: var(--r-s);
+    background: var(--raised);
+    color: var(--text-dim);
+    font: inherit;
+    font-size: var(--fs-micro);
+    line-height: 15px;
+  }
+</style>

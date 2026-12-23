@@ -1,0 +1,318 @@
+/* Shared UI state for the A2G desktop preview.
+   Playback here is visual only — the real engine arrives via IPC later. */
+
+import * as demo from "./demo";
+
+export { TICKS_PER_BEAT } from "./format";
+
+/** Notes are never changed in place: an edit replaces the note and its array.
+    `id` identifies a note within the session and is not part of `.a2g`. */
+export interface Note extends demo.Note {
+  readonly id: number;
+}
+let lastNoteId = 0;
+export const newNoteId = () => ++lastNoteId;
+
+export type TrackKind = "midi" | "instrument" | "audio";
+
+export const KIND_LABELS: Record<TrackKind, string> = {
+  midi: "MIDI",
+  instrument: "Instrument",
+  audio: "Audio",
+};
+
+interface ClipInit {
+  start: number;
+  duration: number;
+  name: string;
+  notes?: demo.Note[];
+  peaks?: number[];
+}
+
+export class Clip {
+  readonly id: string;
+  readonly name: string;
+  readonly peaks?: number[]; // audio clips, 0..1, PEAKS_PER_BEAT per beat
+  notes = $state.raw<Note[] | undefined>(); // MIDI and instrument clips
+  start = $state(0); // beats
+  duration = $state(0); // beats
+  offset = $state(0); // audio clips: beats skipped at the start of `peaks`
+
+  constructor(id: string, init: ClipInit) {
+    this.id = id;
+    this.name = init.name;
+    this.notes = init.notes?.map((n) => ({ ...n, id: newNoteId() }));
+    this.peaks = init.peaks;
+    this.start = init.start;
+    this.duration = init.duration;
+  }
+  /** Notes inside the clip; trimming hides the rest without losing them. */
+  get audibleNotes(): Note[] {
+    return (this.notes ?? [])
+      .filter((n) => n.start < this.duration)
+      .map((n) => ({ ...n, duration: Math.min(n.duration, this.duration - n.start) }));
+  }
+}
+
+export const TOTAL_BEATS = 64; // 16 bars of 4/4
+export const BEATS_PER_BAR = 4;
+export const MAX_GAIN = 2; // +6 dB, the top of the .a2g volume range
+export const DEFAULT_TEMPO = 120;
+
+/** Anything with a mixer strip. Meter values are linear gain, 0..MAX_GAIN. */
+export class Channel {
+  readonly name: string;
+  readonly color: string;
+  volume = $state(1); // linear gain, 0..MAX_GAIN; 1 is 0 dB
+  pan = $state(0); // -1..1
+  muted = $state(false);
+  left = $state(0);
+  right = $state(0);
+  peakLeft = $state(0);
+  peakRight = $state(0);
+
+  constructor(name: string, color: string, volume: number, pan = 0) {
+    this.name = name;
+    this.color = color;
+    this.volume = volume;
+    this.pan = pan;
+  }
+}
+
+export class Track extends Channel {
+  readonly id: string;
+  readonly kind: TrackKind;
+  clips = $state<Clip[]>([]);
+  solo = $state(false);
+  armed = $state(false);
+
+  constructor(
+    init: { id: string; name: string; kind: TrackKind; color: string; volume: number; pan: number },
+    clips: ClipInit[],
+  ) {
+    super(init.name, init.color, init.volume, init.pan);
+    this.id = init.id;
+    this.kind = init.kind;
+    this.clips = clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, c));
+  }
+}
+
+export const tracks: Track[] = [
+  new Track(
+    { id: "drums", name: "Drums", kind: "midi", color: "#b397f5", volume: 0.8, pan: 0 },
+    [
+      { start: 0, duration: 16, name: "Main Beat", notes: demo.beat(16) },
+      { start: 16, duration: 16, name: "Main Beat", notes: demo.beat(16) },
+      { start: 32, duration: 8, name: "Fill A", notes: demo.fill(8) },
+      { start: 40, duration: 24, name: "Main Beat", notes: demo.beat(24) },
+    ],
+  ),
+  new Track(
+    { id: "bass", name: "Bass", kind: "midi", color: "#74c787", volume: 0.75, pan: 0 },
+    [
+      { start: 0, duration: 32, name: "Bassline", notes: demo.bass(32, false) },
+      { start: 32, duration: 32, name: "Bassline B", notes: demo.bass(32, true) },
+    ],
+  ),
+  new Track(
+    { id: "piano", name: "Piano", kind: "instrument", color: "#6fabff", volume: 0.7, pan: -0.1 },
+    [
+      { start: 0, duration: 16, name: "Chords", notes: demo.chords(16) },
+      { start: 16, duration: 16, name: "Chords", notes: demo.chords(16) },
+      { start: 48, duration: 16, name: "Arp", notes: demo.arp(16) },
+    ],
+  ),
+  new Track(
+    { id: "pad", name: "Pad", kind: "instrument", color: "#e2b252", volume: 0.55, pan: 0.15 },
+    [{ start: 0, duration: 64, name: "Strings Pad", notes: demo.pad(64) }],
+  ),
+  new Track(
+    { id: "vocal", name: "Lead Vocal", kind: "audio", color: "#f2877f", volume: 0.85, pan: 0 },
+    [
+      { start: 16, duration: 16, name: "Verse 1", peaks: demo.vocalPeaks(16, "verse") },
+      { start: 32, duration: 16, name: "Chorus", peaks: demo.vocalPeaks(16, "chorus") },
+      { start: 48, duration: 16, name: "Chorus", peaks: demo.vocalPeaks(16, "chorus") },
+    ],
+  ),
+  new Track(
+    { id: "guitar", name: "Guitar", kind: "audio", color: "#58c6d0", volume: 0.65, pan: 0.3 },
+    [
+      { start: 0, duration: 32, name: "Rhythm", peaks: demo.strumPeaks(32, "rhythm") },
+      { start: 40, duration: 24, name: "Rhythm", peaks: demo.strumPeaks(24, "rhythm") },
+    ],
+  ),
+];
+
+export const master = new Channel("Stereo Out", "#d4d6da", 0.7);
+
+/** False when the track is muted, or silenced by another track's solo. */
+export function isAudible(track: Track): boolean {
+  return !track.muted && (track.solo || !tracks.some((t) => t.solo));
+}
+
+class Selection {
+  trackId = $state("piano");
+  clipId = $state<string | null>("piano-1");
+  noteIds = $state.raw<ReadonlySet<number>>(new Set());
+  /** Where the user last worked, which decides what Delete removes. */
+  scope = $state<"clip" | "notes">("clip");
+
+  get track(): Track {
+    return tracks.find((t) => t.id === this.trackId) ?? tracks[0];
+  }
+  get clip(): Clip | undefined {
+    return this.track.clips.find((c) => c.id === this.clipId);
+  }
+  selectTrack(id: string) {
+    if (id === this.trackId) return;
+    this.trackId = id;
+    this.deselectClip();
+  }
+  selectClip(track: Track, clip: Clip) {
+    this.deselectClip();
+    this.trackId = track.id;
+    this.clipId = clip.id;
+  }
+  /** Selects notes, and optionally the clip they belong to. */
+  selectNotes(ids: Iterable<number>, clip?: Clip) {
+    this.scope = "notes";
+    this.noteIds = new Set(ids);
+    if (clip) this.clipId = clip.id;
+  }
+  deselectClip() {
+    this.clipId = null;
+    this.scope = "clip";
+    this.noteIds = new Set();
+  }
+  removeClip() {
+    const track = this.track;
+    track.clips = track.clips.filter((c) => c.id !== this.clipId);
+    this.clipId = null;
+  }
+  /** Moves the track selection up (-1) or down (+1). */
+  step(by: number) {
+    const i = tracks.indexOf(this.track) + by;
+    if (tracks[i]) this.selectTrack(tracks[i].id);
+  }
+}
+
+export const selection = new Selection();
+
+/** `grid` is the piano roll's step in beats; `ppb` (pixels per beat) and `rowH`
+    (pixels per semitone) are its zoom, kept here so they outlive the tab. */
+export const view = $state<{
+  bottomTab: "mixer" | "pianoroll";
+  grid: number;
+  ppb: number;
+  rowH: number;
+}>({
+  bottomTab: "mixer",
+  grid: 0.25,
+  ppb: 40,
+  rowH: 14,
+});
+
+class Transport {
+  playing = $state(false);
+  recording = $state(false);
+  /** True while the user drags the playhead; playback holds until release. */
+  scrubbing = $state(false);
+  /** Playhead position in beats. */
+  position = $state(0);
+  tempo = $state(DEFAULT_TEMPO);
+
+  togglePlay() {
+    this.playing = !this.playing;
+    if (!this.playing) this.recording = false;
+  }
+  /** First press halts in place; pressing again returns to the start. */
+  stop() {
+    if (!this.playing) this.position = 0;
+    this.playing = false;
+    this.recording = false;
+  }
+  toggleRecord() {
+    this.recording = !this.recording;
+    if (this.recording) this.playing = true;
+  }
+  toStart() {
+    this.position = 0;
+  }
+  seek(beats: number) {
+    this.position = Math.min(TOTAL_BEATS - 0.001, Math.max(0, beats));
+  }
+}
+
+export const transport = new Transport();
+
+/* ---- Visual meters: derived from the clip content under the playhead ---- */
+
+function contentLevel(track: Track, at: number): number {
+  const clip = track.clips.find((c) => at >= c.start && at < c.start + c.duration);
+  if (!clip) return 0;
+  const t = at - clip.start;
+  if (clip.peaks) return clip.peaks[Math.floor((t + clip.offset) * demo.PEAKS_PER_BEAT)] ?? 0;
+  let power = 0;
+  for (const note of clip.notes ?? []) {
+    const age = t - note.start;
+    if (age < 0 || age >= note.duration) continue;
+    power += ((note.velocity / 127) * Math.exp(-age / (note.duration * 2))) ** 2;
+  }
+  return Math.min(1, Math.sqrt(power) * 0.55);
+}
+
+const FALL_DB_PER_S = 30;
+const PEAK_HOLD_S = 1.2;
+const holdAge = new WeakMap<Channel, number>();
+
+function driveMeter(ch: Channel, inLeft: number, inRight: number, dt: number) {
+  if (!inLeft && !inRight && !ch.left && !ch.right && !ch.peakLeft && !ch.peakRight) return;
+  const fall = 10 ** ((-FALL_DB_PER_S * dt) / 20);
+  const settle = (v: number) => (v < 0.001 ? 0 : v);
+  ch.left = Math.max(inLeft, settle(ch.left * fall));
+  ch.right = Math.max(inRight, settle(ch.right * fall));
+  const rising = ch.left >= ch.peakLeft || ch.right >= ch.peakRight;
+  const age = rising ? 0 : (holdAge.get(ch) ?? 0) + dt;
+  holdAge.set(ch, age);
+  const peakFall = age > PEAK_HOLD_S ? fall : 1;
+  ch.peakLeft = Math.max(ch.left, settle(ch.peakLeft * peakFall));
+  ch.peakRight = Math.max(ch.right, settle(ch.peakRight * peakFall));
+}
+
+function driveMeters(dt: number) {
+  const running = transport.playing && !transport.scrubbing;
+  let sumLeft = 0;
+  let sumRight = 0;
+  for (const t of tracks) {
+    const level = running && isAudible(t) ? contentLevel(t, transport.position) * t.volume : 0;
+    const l = level * Math.min(1, 1 - t.pan);
+    const r = level * Math.min(1, 1 + t.pan);
+    sumLeft += l * l;
+    sumRight += r * r;
+    driveMeter(t, l, r, dt);
+  }
+  const out = master.muted ? 0 : master.volume;
+  driveMeter(
+    master,
+    Math.min(MAX_GAIN, Math.sqrt(sumLeft) * out * Math.min(1, 1 - master.pan)),
+    Math.min(MAX_GAIN, Math.sqrt(sumRight) * out * Math.min(1, 1 + master.pan)),
+    dt,
+  );
+}
+
+let raf = 0;
+let last = 0;
+function loop(ts: number) {
+  const dt = last ? (ts - last) / 1000 : 0;
+  last = ts;
+  if (transport.playing && !transport.scrubbing) {
+    transport.position = (transport.position + dt * (transport.tempo / 60)) % TOTAL_BEATS;
+  }
+  driveMeters(dt);
+  raf = requestAnimationFrame(loop);
+}
+if (typeof window !== "undefined") {
+  raf = requestAnimationFrame(loop);
+}
+// Without this, every hot reload would leave another loop running.
+import.meta.hot?.dispose(() => cancelAnimationFrame(raf));

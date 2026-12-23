@@ -4,3 +4,4 @@ build/
 target/
 *.a2g.bak
 .DS_Store
+.work/
