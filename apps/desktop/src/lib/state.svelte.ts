@@ -1,5 +1,5 @@
 /* Shared UI state for the A2G desktop preview.
-   Playback here is visual only — the real engine arrives via IPC later. */
+   The playhead and meters live here; a SoundEngine makes what is heard. */
 
 import * as demo from "./demo";
 
@@ -311,8 +311,28 @@ export const view = $state<{
 
 const CLICK_S = 0.1; // how long a metronome click shows
 
+/** What makes the sound. For now that is preview-sound.svelte.ts; the real engine
+    takes its place behind the same two calls. */
+export interface SoundEngine {
+  /** Playback starts at the playhead. Called within the user's gesture. */
+  start(): void;
+  /** Playback halts: silence, now. */
+  stop(): void;
+}
+
+const wallClock = () => performance.now() / 1000;
+
 class Transport {
-  playing = $state(false);
+  engine: SoundEngine | null = null;
+  #playing = $state(false);
+  #clock = wallClock;
+  /** The clock's time when the playhead was last brought up to date. */
+  syncedAt = wallClock();
+  /** Beats played since the app started, whatever the playhead jumped to. */
+  travel = 0;
+  /** Where playback last set off from: the exact place of Play, or of a jump.
+      The playhead has already moved on a little by the time anyone looks. */
+  origin = { travel: 0, position: 0 };
   recording = $state(false);
   /** True while the user drags the playhead; playback holds until release. */
   scrubbing = $state(false);
@@ -330,6 +350,34 @@ class Transport {
     const beat = Math.floor(this.position);
     if (this.position - beat > CLICK_S * (this.tempo / 60)) return null;
     return beat % BEATS_PER_BAR ? "beat" : "bar";
+  }
+
+  get playing() {
+    return this.#playing;
+  }
+  set playing(on: boolean) {
+    if (on === this.#playing) return;
+    this.sync();
+    this.#setOff();
+    this.#playing = on;
+    if (on) this.engine?.start();
+    else this.engine?.stop();
+  }
+  #setOff() {
+    this.origin = { travel: this.travel, position: this.position };
+  }
+  /** Takes the time from `clock`, in seconds, or from the computer's own. */
+  useClock(clock: (() => number) | null) {
+    this.sync();
+    this.#clock = clock ?? wallClock;
+    this.syncedAt = this.#clock();
+  }
+  /** Brings the playhead up to this moment. */
+  sync() {
+    const now = this.#clock();
+    const passed = Math.max(0, now - this.syncedAt);
+    this.syncedAt = now;
+    if (this.#playing && !this.scrubbing) this.advance(passed * (this.tempo / 60));
   }
 
   togglePlay() {
@@ -359,16 +407,36 @@ class Transport {
   advance(beats: number) {
     const loop = this.looping ? this.region : null;
     const to = this.position + beats;
+    this.travel += beats;
     // Rounding error must not leave the playhead on the end for a frame.
     if (loop && this.position < loop.end && to > loop.end - 1e-6) {
       this.position = loop.start + (Math.max(0, to - loop.end) % (loop.end - loop.start));
     } else this.position = to % TOTAL_BEATS;
   }
+  /** The stretches of timeline that playing `beats` on from `from` would cover,
+      turning back where advance() does, and where it would end up. */
+  route(from: number, beats: number): { parts: { from: number; to: number }[]; end: number } {
+    const parts: { from: number; to: number }[] = [];
+    const loop = this.looping ? this.region : null;
+    let at = from;
+    // The limit is for loops shorter than any note, which a file may contain.
+    for (let left = beats; left > 1e-9 && parts.length < 200; ) {
+      const inLoop = loop !== null && at < loop.end - 1e-6;
+      const wall = inLoop ? loop.end : TOTAL_BEATS;
+      const to = Math.min(at + left, wall);
+      parts.push({ from: at, to });
+      left -= to - at;
+      at = to < wall - 1e-9 ? to : inLoop ? loop.start : 0;
+    }
+    return { parts, end: at };
+  }
   toStart() {
-    this.position = 0;
+    this.seek(0);
   }
   seek(beats: number) {
+    this.sync();
     this.position = Math.min(TOTAL_BEATS - 0.001, Math.max(0, beats));
+    this.#setOff();
   }
 }
 
@@ -434,9 +502,7 @@ let last = 0;
 function loop(ts: number) {
   const dt = last ? (ts - last) / 1000 : 0;
   last = ts;
-  if (transport.playing && !transport.scrubbing) {
-    transport.advance(dt * (transport.tempo / 60));
-  }
+  transport.sync();
   driveMeters(dt);
   raf = requestAnimationFrame(loop);
 }

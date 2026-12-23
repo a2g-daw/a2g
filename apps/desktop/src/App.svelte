@@ -18,6 +18,7 @@
     selectAllNotes,
   } from "./lib/note-edit";
   import { clipDrag } from "./lib/clip-drag.svelte";
+  import { previewSound } from "./lib/preview-sound.svelte";
   import { revealTrack } from "./lib/reveal";
   import { notice, selection, transport, view } from "./lib/state.svelte";
   import { loadView, saveView, viewData } from "./lib/view-store";
@@ -27,6 +28,7 @@
   import TransportBar from "./lib/TransportBar.svelte";
   import ZoomButtons from "./lib/ZoomButtons.svelte";
 
+  transport.engine = previewSound;
   loadView();
   $effect(() => {
     const data = viewData();

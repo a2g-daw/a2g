@@ -9,6 +9,7 @@
     UNITY_TRAVEL,
   } from "./format";
   import { history, panEdit, volumeEdit, type Edit } from "./history.svelte";
+  import { voiceOf } from "./preview-sound.svelte";
   import Icon from "./Icon.svelte";
   import { KIND_LABELS, selection } from "./state.svelte";
   import TrackToggles from "./TrackToggles.svelte";
@@ -96,6 +97,10 @@
       <dd class="none">None</dd>
       <dt>Output</dt>
       <dd>Stereo Out</dd>
+      <dt>Preview sound</dt>
+      <dd class={{ none: !voiceOf(track) }} title="Until instruments arrive, the track's name and kind choose a simple voice.">
+        {voiceOf(track) ?? "Silent"}
+      </dd>
     </dl>
   </section>
 

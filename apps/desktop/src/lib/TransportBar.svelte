@@ -5,11 +5,28 @@
   import Icon from "./Icon.svelte";
   import { addMarker } from "./markers";
   import Menu from "./Menu.svelte";
+  import { previewSound } from "./preview-sound.svelte";
   import { project } from "./project.svelte";
   import { DEFAULT_TEMPO, transport } from "./state.svelte";
 
   const MIN_TEMPO = 40;
   const MAX_TEMPO = 240;
+
+  // Never more than is true: the audio engine itself is not connected yet.
+  const SOUND = {
+    off: {
+      label: "Engine not connected",
+      hint: "The audio engine is not connected yet. Play uses a simple preview sound.",
+    },
+    on: {
+      label: "Preview sound",
+      hint: "A simple built-in synth stands in for the audio engine, which is not connected yet. Audio clips are silent.",
+    },
+    failed: {
+      label: "No sound",
+      hint: "This browser would not start the preview sound. The audio engine is not connected yet.",
+    },
+  };
 
   let fileButton = $state<HTMLButtonElement>();
   let fileMenu = $state.raw<{ x: number; y: number } | null>(null);
@@ -111,7 +128,7 @@
       class={["metronome", { active: transport.metronome }, transport.click]}
       aria-label="Metronome"
       aria-pressed={transport.metronome}
-      title="Metronome on or off (C). It flashes on each beat; there is no sound yet."
+      title="Metronome on or off (C). It clicks and flashes on each beat."
       onclick={() => (transport.metronome = !transport.metronome)}
     >
       <Icon name="metronome" />
@@ -149,8 +166,8 @@
     <div class="field rate"><b>{project.sampleRate / 1000}</b><span>kHz</span></div>
   </div>
 
-  <div class="engine" title="Playback is visual only until the audio engine is connected.">
-    <i></i>Engine not connected
+  <div class={["engine", previewSound.status]} role="status" title={SOUND[previewSound.status].hint}>
+    <i></i>{SOUND[previewSound.status].label}
   </div>
 </header>
 {#if fileMenu}
@@ -344,6 +361,13 @@
     height: 7px;
     border-radius: 50%;
     border: 1.5px solid currentColor;
+  }
+  /* Half filled: there is sound, but not from the engine. */
+  .engine.on {
+    color: var(--text-dim);
+  }
+  .engine.on i {
+    background: linear-gradient(to right, currentColor 50%, transparent 50%);
   }
   @media (max-width: 1400px) {
     .stage {
