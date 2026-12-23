@@ -2,7 +2,7 @@
 
 == Saving and opening
 
-The *File* menu has *New*, *Open* and *Save*.
+*New*, *Open* and *Save* are at the left end of the toolbar.
 
 * kbd:[Cmd+S] saves. In this preview the browser downloads the project as an `.a2g` file,
 so each save makes a new file in your downloads folder. Nothing is saved automatically.

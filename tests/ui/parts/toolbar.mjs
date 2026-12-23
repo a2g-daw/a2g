@@ -20,12 +20,13 @@ import {
 // Round 13. Every button acts as its shortcut does, on the same context.
 await send("Page.navigate", { url: appUrl });
 await sleep(2000);
-const ALL = ["Undo", "Redo", "Copy", "Paste", "Delete", "Split", "Duplicate", "Select all", "Quantize"],
+const FILE = ["New", "Open", "Save"],
+  ALL = ["Undo", "Redo", "Copy", "Paste", "Delete", "Split", "Duplicate", "Select all", "Quantize"],
   B = (n) => `.toolbar [aria-label="${n}"]`,
   press1 = (n) => clickOn(B(n));
 const live = () =>
     ev(
-      "[...document.querySelectorAll('.toolbar button:not(:disabled)')].map(b=>b.getAttribute('aria-label')).join()",
+      "[...document.querySelectorAll('.toolbar [role=group]:not([aria-label=File]) button:not(:disabled)')].map(b=>b.getAttribute('aria-label')).join()",
     ),
   tip = (n) => ev(`document.querySelector('${B(n)}').title`);
 const can = async (name, want) => {
@@ -42,9 +43,9 @@ check(
   "the toolbar has every command, once",
   (await ev(
     "[...document.querySelectorAll('.toolbar button')].map(b=>b.getAttribute('aria-label')).join()",
-  )) === ALL.join() &&
+  )) === [...FILE, ...ALL].join() &&
     (await ev(
-      `${JSON.stringify(ALL)}.every(n=>document.querySelectorAll('[aria-label="'+n+'"]').length===1) && !document.querySelector('.tabs .quantize')`,
+      `${JSON.stringify([...FILE, ...ALL])}.every(n=>document.querySelectorAll('[aria-label="'+n+'"]').length===1) && !document.querySelector('.tabs .quantize')`,
     )),
 );
 const keys = {
@@ -66,6 +67,33 @@ const tipsOk = async () => {
   return "";
 };
 check("tooltips name the command and its shortcut", (await tipsOk()) === "", await tipsOk());
+
+check(
+  "...of the File group too",
+  (await tip("New")) === "New project" &&
+    (await tip("Open")) === "Open a project (⌘O)" &&
+    (await tip("Save")) === "Save the project (⌘S)",
+);
+check(
+  "the groups, from the left",
+  (await ev(
+    "[...document.querySelectorAll('.toolbar [role=group]')].map(g=>g.getAttribute('aria-label')).join()",
+  )) === "File,History,Clipboard,Edit",
+);
+{
+  const bar = await box(".toolbar"),
+    transport = await box(".transport");
+  check(
+    "the toolbar is the top row, with the transport right below it",
+    bar.t === 0 && transport.t === bar.h && (await box(".main")).t === bar.h + transport.h,
+    `${bar.t}, ${transport.t}`,
+  );
+}
+check(
+  "the transport has no file or editing commands",
+  (await ev("[...document.querySelectorAll('.transport button')].map(b=>b.getAttribute('aria-label')).join()")) ===
+    "Return to start,Play,Stop,Record,Loop,Add marker,Metronome",
+);
 
 // Clips.
 await clickOn('[aria-label="Select Guitar"]');
@@ -233,9 +261,25 @@ for (const [w, h] of [
     const k = await whole(".status .keys"),
       t = await whole(".toolbar");
     const own = /Fit clip/.test(await text(".status .keys")) === (name === "piano roll");
-    check(`${w}: ${name} hints and toolbar fit`, own && k.ok && t.ok, `${k.info}, ${t.info}`);
+    const labels = await ev(
+      "[...document.querySelectorAll('.toolbar button span')].every(s=>s.offsetWidth>0&&s.scrollWidth<=s.offsetWidth)",
+    );
+    check(`${w}: ${name} hints and toolbar fit, labels and all`, own && k.ok && t.ok && labels, `${k.info}, ${t.info}`);
   }
 }
+await send("Emulation.setDeviceMetricsOverride", {
+  width: 941,
+  height: 760,
+  deviceScaleFactor: 1,
+  mobile: false,
+});
+await sleep(200);
+const t9 = await whole(".toolbar");
+check(
+  "the labels stay for as long as they fit",
+  t9.ok && (await ev("document.querySelector('.toolbar span').offsetWidth")) > 0,
+  t9.info,
+);
 await send("Emulation.setDeviceMetricsOverride", {
   width: 800,
   height: 760,

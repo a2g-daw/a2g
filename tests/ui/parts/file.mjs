@@ -35,11 +35,8 @@ const undo = () => key("z", "KeyZ", 4),
   dirty = () => ev("!!document.querySelector('.status .file i')"),
   heads = () => ev("[...document.querySelectorAll('.row .tname')].map(e=>e.textContent).join()"),
   asked = () => ev("!!document.querySelector('dialog[open]')");
-const menu = async (item) => {
-  await clickOn(".transport .file");
-  await clickOn(
-    `([...document.querySelectorAll('[role=menuitem]')].find(e=>e.textContent.includes('${item}')))`,
-  );
+const press1 = async (label) => {
+  await clickOn(`.toolbar [aria-label="${label}"]`);
   await sleep(100);
 };
 // Runs a command and gives back the text of the file it downloads.
@@ -86,14 +83,12 @@ check(
   (await name()) === "untitled.a2g" && !(await dirty()),
   await name(),
 );
-await clickOn(".transport .file");
 check(
-  "the File menu",
-  /^New\s*Open…\s*(⌘|Ctrl\+)O\s*Save\s*(⌘|Ctrl\+)S$/.test(await text("[role=menu]")),
-  await ev("document.querySelector('[role=menu]').textContent"),
+  "New, Open and Save are in the toolbar and nowhere else",
+  (await text('.toolbar [aria-label="File"]')).replace(/\s+/g, "") === "NewOpenSave" &&
+    !(await ev("!!document.querySelector('.transport .file, [aria-haspopup=menu]:not(.add)')")),
+  await text('.toolbar [aria-label="File"]'),
 );
-await clickOn(".transport .file");
-check("pressing File again closes it", await ev("!document.querySelector('[role=menu]')"));
 await dragBy("[data-track=drums] .size", 0, 50);
 check("a track height is an unsaved edit", await dirty());
 await undo();
@@ -131,7 +126,7 @@ await slide(R.l + 16 * beat, R.y, 8 * beat);
 await mouse("mouseReleased", R.l + 24 * beat, R.y);
 await sleep(60);
 check("edits set the dirty mark", await dirty());
-const demo = await saved(() => menu("Save")),
+const demo = await saved(() => press1("Save")),
   J = JSON.parse(demo.text),
   T = (id, j = J) => j.tracks.find((t) => t.id === id);
 check(
@@ -202,7 +197,7 @@ check("saving again gives the same bytes", (await save()).text === demo.text);
 // Round trip.
 const before = await look();
 await clickOn('[aria-label="Select Bass"]');
-await menu("New");
+await press1("New");
 check("New without edits asks nothing", !(await asked()) && (await heads()) === "MIDI 1", await heads());
 check(
   "...leaving one empty track, no edits, no history",
@@ -211,7 +206,7 @@ check(
     (await off()),
 );
 await clickOn('[aria-label="Zoom in"]');
-await open(file("song.a2g", demo.text), () => menu("Open"));
+await open(file("song.a2g", demo.text), () => press1("Open"));
 const after = await look();
 check(
   "open brings the demo back unchanged",
@@ -259,7 +254,7 @@ await undo();
 check("undoing past a save is an edit", await dirty());
 await key("z", "KeyZ", 12);
 check("...and redoing it is not", !(await dirty()));
-await menu("New");
+await press1("New");
 await open(file("edited.a2g", edited.text));
 check("an edit survives save and open", (await look()) === editedLook && (await save()).text === edited.text);
 // New ids must stay clear of the ones in the file, or Svelte throws on the duplicates.
@@ -271,7 +266,7 @@ for (let i = 0; i < 2; i++) {
   await clickOn("[role=menuitem]:nth-of-type(2)");
 }
 const twice = await save();
-await menu("New");
+await press1("New");
 await open(file("twice.a2g", twice.text));
 await clickOn('[aria-label="Select Piano 2"]');
 await clickOn('[aria-label="Add track"]');
@@ -282,7 +277,7 @@ const ids = JSON.parse((await save()).text).tracks.flatMap((t) => [t.id, ...t.cl
 check("ids stay unique after opening", new Set(ids).size === ids.length && ids.length > 24, ids.length);
 
 // The whole state: height, mute, solo, arm and Stereo Out.
-await menu("New");
+await press1("New");
 await open(file("song.a2g", demo.text));
 await dragBy("[data-track=pad] .size", 0, 40);
 await dragBy("[data-track=bass] .size", 0, -20);
@@ -307,7 +302,7 @@ check(
     W.master.pan < 0,
   `${T("pad", W).height} ${JSON.stringify(W.master)}`,
 );
-await menu("New");
+await press1("New");
 const blank = JSON.parse((await save()).text);
 check(
   "New starts from the defaults",
@@ -329,8 +324,9 @@ check("...and everything else", (await look()) === wholeLook && !(await dirty())
 check("...to the same bytes", (await save()).text === whole.text);
 await clickOn('.row [aria-label="Mute Bass"]');
 check("changing a mute marks the project", await dirty());
-await menu("New");
+await press1("New");
 check("...so New asks before dropping it", await asked());
+check("...with Save ready for Enter", await ev("document.activeElement.matches('dialog .save')"));
 await key("Escape");
 await sleep(60);
 {
@@ -379,7 +375,7 @@ await sleep(60);
   );
   await clickOn("[aria-label=Metronome]");
   check("switching the metronome is an unsaved edit", await dirty());
-  await menu("New");
+  await press1("New");
   check("...so New asks", await asked());
   await key("Escape");
   await sleep(60);
@@ -388,7 +384,7 @@ await sleep(60);
   await key("c", "KeyC");
   const m = await save();
   check("the metronome is saved", JSON.parse(m.text).metronome.enabled === true && !(await dirty()));
-  await menu("New");
+  await press1("New");
   check("New turns it off", !(await lit()) && !(await dirty()));
   await open(file("click.a2g", m.text));
   check("opening turns it back on", (await name()) === "click.a2g" && (await lit()) && !(await dirty()));
@@ -422,7 +418,7 @@ await sleep(60);
     scrollTo = (sel, x, y) =>
       ev(`(()=>{const e=document.querySelector('${sel}');e.scrollLeft=${x};e.scrollTop=${y}})()`),
     snapGrid = (n) => clickOn(`[aria-label="Snap grid"] button:nth-of-type(${n})`);
-  await menu("New");
+  await press1("New");
   await open(file("song.a2g", demo.text));
   const plain = await seen();
   await clickOn(CLIP("piano", 2));
@@ -471,7 +467,7 @@ await sleep(60);
     "...and nothing else changed",
     JSON.stringify({ ...V, view: 0 }) === JSON.stringify({ ...J, view: 0 }),
   );
-  await menu("New");
+  await press1("New");
   check(
     "New asks nothing, and does not inherit the file's view",
     !(await asked()) &&
@@ -491,7 +487,7 @@ await sleep(60);
   check("also with the piano roll already open", (await seen()) === mine, await seen());
   await size(1280, 760);
   const small = await save();
-  await menu("New");
+  await press1("New");
   await open(file("view.a2g", v.text));
   check(
     "a smaller window does not wear the view down",
@@ -501,13 +497,13 @@ await sleep(60);
   );
   await size(1680, 1000);
   // Settings carry over between new projects, but not into files.
-  await menu("New");
+  await press1("New");
   await clickOn(".snap");
   await snapGrid(2);
   await dragBy(".resizer", 0, -50);
   await sleep(400);
   check("in a new project they are no edit either", !(await dirty()));
-  await menu("New");
+  await press1("New");
   {
     const s = JSON.parse(await seen());
     check(
@@ -577,7 +573,7 @@ await sleep(60);
         "(()=>{const b=document.querySelector('[aria-label=Loop]'),l=document.querySelector('.arrangement .ruler .loop');return b.getAttribute('aria-pressed')+' '+(l?l.style.left+l.style.width:'none')})()",
       ),
     playing = () => ev("!!document.querySelector('.play.active')");
-  await menu("New");
+  await press1("New");
   await open(file("song.a2g", demo.text));
   const r = await box(".arrangement .ruler"),
     region = (await loop()).split(" ")[1];
@@ -595,7 +591,7 @@ await sleep(60);
     Math.abs(O.view.playhead - 37.3) < 0.1 && O.loop.enabled === true,
     `${O.view.playhead} ${JSON.stringify(O.loop)}`,
   );
-  await menu("New");
+  await press1("New");
   check(
     "New starts at the beginning, without a loop",
     (await pos()) === "1.1.000" && (await loop()) === "false none",
@@ -612,7 +608,7 @@ await sleep(60);
   await key("l", "KeyL");
   check("switching the loop off is an edit", await dirty());
   const offText = (await save()).text;
-  await menu("New");
+  await press1("New");
   await open(file("off.a2g", offText));
   check(
     "a loop that is off comes back off, in place",
@@ -668,7 +664,7 @@ await sleep(60);
   await sleep(100);
   check("scrolling the mixer is not an edit", (await left()) === 260 && !(await dirty()), await left());
   const wide = await save();
-  await menu("New");
+  await press1("New");
   check("New starts at the first strip", (await left()) === 0);
   await open(file("wide.a2g", wide.text));
   check("the mixer's scroll is back", (await left()) === 260 && !(await dirty()), await left());
@@ -702,7 +698,7 @@ await sleep(60);
 }
 
 // Files that must be refused, with edits and history to lose.
-await menu("New");
+await press1("New");
 await open(file("song.a2g", demo.text));
 await dragClip(CLIP("piano", 2), "move", -beat * 4);
 const mine = await look(),
@@ -799,7 +795,7 @@ check("...and works", !(await dirty()));
 }
 await key("M", "KeyM", 8);
 const kept = await look();
-await menu("New");
+await press1("New");
 check(
   "New with unsaved edits asks first",
   await asked(),
@@ -809,7 +805,7 @@ await key("m", "KeyM");
 check("shortcuts wait behind the question", !(await ev("!!document.querySelector('.row .mute.active')")));
 await clickOn("dialog .answers button:nth-child(2)");
 check("Cancel changes nothing", !(await asked()) && (await look()) === kept && (await dirty()));
-await menu("New");
+await press1("New");
 await key("Escape");
 await sleep(60);
 check("so does Escape", !(await asked()) && (await look()) === kept);
@@ -818,7 +814,7 @@ check("Open asks too", await asked());
 await key("Escape");
 await sleep(60);
 check("...and can be cancelled", (await look()) === kept && (await name()) === "song.a2g");
-await menu("New");
+await press1("New");
 const q = await saved(() => clickOn("dialog .save"));
 await sleep(100);
 check(
@@ -827,7 +823,7 @@ check(
 );
 check("a new project is untitled", (await name()) === "untitled.a2g");
 await key("M", "KeyM", 8);
-await menu("New");
+await press1("New");
 await clickOn("dialog .discard");
 await sleep(80);
 check(

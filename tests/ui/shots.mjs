@@ -218,8 +218,7 @@ await sleep(2000);
   await sleep(100);
   await key("s", "KeyS", 4);
   await sleep(700);
-  await clickOn(".transport .file");
-  await clickOn("[role=menuitem]:nth-of-type(1)");
+  await clickOn(".toolbar [aria-label=New]");
   await sleep(200);
   const chosen = new Promise((ok) => (chooser.open = ok));
   await key("o", "KeyO", 4);
@@ -264,13 +263,9 @@ await sleep(2000);
   }
   await key(" ", "Space");
 }
-// The File menu, with an unsaved edit, and the question before New.
+// The question before New, with an unsaved edit.
 await key("M", "KeyM", 8);
-await clickOn(".transport .file");
-await mouse("mouseMoved", 130, 74, { buttons: 0 });
-await sleep(60);
-await shot(`${out}-file.png`);
-await clickOn("[role=menuitem]:nth-of-type(1)");
+await clickOn(".toolbar [aria-label=New]");
 await sleep(100);
 await shot(`${out}-unsaved.png`);
 await clickOn("dialog .discard");

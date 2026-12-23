@@ -1,10 +1,9 @@
 <script lang="ts">
   import { drag } from "./drag";
-  import { formatPosition, formatTime, shifted, shortcut } from "./format";
+  import { formatPosition, formatTime, shifted } from "./format";
   import { history, tempoEdit } from "./history.svelte";
   import Icon from "./Icon.svelte";
   import { addMarker } from "./markers";
-  import Menu from "./Menu.svelte";
   import { previewSound } from "./preview-sound.svelte";
   import { project } from "./project.svelte";
   import { DEFAULT_TEMPO, transport } from "./state.svelte";
@@ -27,18 +26,6 @@
       hint: "This browser would not start the preview sound. The audio engine is not connected yet.",
     },
   };
-
-  let fileButton = $state<HTMLButtonElement>();
-  let fileMenu = $state.raw<{ x: number; y: number } | null>(null);
-  function toggleFileMenu() {
-    const { left, bottom } = fileButton!.getBoundingClientRect();
-    fileMenu = fileMenu ? null : { x: left, y: bottom + 4 };
-  }
-  const FILE_ITEMS = [
-    { label: "New", run: () => project.new() },
-    { label: "Open…", keys: shortcut("O"), run: () => project.open() },
-    { label: "Save", keys: shortcut("S"), run: () => project.save() },
-  ];
 </script>
 
 <header class="transport">
@@ -50,13 +37,6 @@
       {/each}
     </svg>
     <span class="logo">A2G</span>
-    <button
-      bind:this={fileButton}
-      class="file"
-      aria-haspopup="menu"
-      aria-expanded={fileMenu !== null}
-      onclick={toggleFileMenu}>File</button
-    >
     <span class="stage">UI preview</span>
   </div>
 
@@ -153,9 +133,6 @@
     <i></i>{SOUND[previewSound.status].label}
   </div>
 </header>
-{#if fileMenu}
-  <Menu {...fileMenu} label="File" items={FILE_ITEMS} opener={fileButton} onClose={() => (fileMenu = null)} />
-{/if}
 
 <style>
   .transport {
@@ -186,18 +163,6 @@
     font-size: 17px;
     font-weight: 750;
     letter-spacing: 0.02em;
-  }
-  .file {
-    height: 26px;
-    padding: 0 9px;
-    border-radius: var(--r-m);
-    font-weight: 500;
-    color: var(--text-dim);
-  }
-  .file:hover,
-  .file[aria-expanded="true"] {
-    background: var(--hover);
-    color: var(--text);
   }
   .stage {
     color: var(--text-faint);

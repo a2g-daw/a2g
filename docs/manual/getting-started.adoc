@@ -23,10 +23,10 @@ image::arrangement.png[The A2G window]
 
 A2G opens with a demo project. From top to bottom:
 
+Toolbar:: New, Open and Save, then undo and the editing commands. A command that cannot
+run now is dimmed, and its tooltip says why.
 Transport:: Playback, loop, marker and metronome buttons, the playhead's position, and
 the tempo.
-Toolbar:: The editing commands. A command that cannot run now is dimmed, and its
-tooltip says why.
 Inspector:: On the left. The selected track and clip.
 Arrangement:: Tracks, and their clips along the timeline.
 Lower panel:: The *Mixer* and *Piano Roll* tabs. Drag its top edge to resize it, and

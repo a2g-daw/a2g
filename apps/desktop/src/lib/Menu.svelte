@@ -4,8 +4,6 @@
   export interface MenuItem {
     label: string;
     icon?: IconName;
-    /** Its shortcut, for show. */
-    keys?: string;
     run: () => void;
   }
 </script>
@@ -18,15 +16,12 @@
     y,
     label,
     items,
-    opener,
     onClose,
   }: {
     x: number;
     y: number;
     label: string;
     items: MenuItem[];
-    /** A button that closes the menu itself when pressed again. */
-    opener?: HTMLElement;
     onClose: () => void;
   } = $props();
 
@@ -41,8 +36,7 @@
   const focused = document.activeElement;
   const back = focused instanceof HTMLElement && focused.matches(":focus-visible") ? focused : null;
 
-  function pick(e: MouseEvent, item: MenuItem) {
-    e.stopPropagation(); // the app would take focus from what the item opens
+  function pick(item: MenuItem) {
     onClose();
     item.run();
   }
@@ -64,8 +58,7 @@
     buttons[(next + buttons.length) % buttons.length].focus();
   }
   function outside(e: PointerEvent) {
-    const target = e.target as Node;
-    if (!el.contains(target) && !opener?.contains(target)) onClose();
+    if (!el.contains(e.target as Node)) onClose();
   }
 </script>
 
@@ -89,9 +82,8 @@
   oncontextmenu={(e) => e.preventDefault()}
 >
   {#each items as item (item.label)}
-    <button role="menuitem" onclick={(e) => pick(e, item)}>
+    <button role="menuitem" onclick={() => pick(item)}>
       {#if item.icon}<Icon name={item.icon} size={14} />{/if}{item.label}
-      {#if item.keys}<span>{item.keys}</span>{/if}
     </button>
   {/each}
 </div>
@@ -117,11 +109,6 @@
     border-radius: var(--r-s);
     text-align: left;
     white-space: nowrap;
-  }
-  span {
-    margin-left: auto;
-    padding-left: 20px;
-    color: var(--text-faint);
   }
   button:hover,
   button:focus-visible {

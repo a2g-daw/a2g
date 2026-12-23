@@ -1,4 +1,4 @@
-/* The editing commands, shared by the toolbar and the keyboard. Each acts on
+/* The commands of the toolbar, which the keyboard shares. The editing ones act on
    what the user is working on: notes in the piano roll, or else the clip. */
 
 import {
@@ -27,14 +27,16 @@ import {
   selectAllBlocked,
   selectAllNotes,
 } from "./note-edit";
+import { project } from "./project.svelte";
 import { GRIDS, selection, view } from "./state.svelte";
 
 export interface Command {
   /** What it would do now, such as "Duplicate notes". */
   name: () => string;
-  keys: string;
+  /** Its shortcut, if it has one. */
+  keys?: string;
   /** Why it cannot run now, or undefined if it can. */
-  blocked: () => string | undefined;
+  blocked?: () => string | undefined;
   run: () => void;
 }
 
@@ -52,6 +54,9 @@ export function run(command: Command) {
 }
 
 export const commands = {
+  new: { name: () => "New project", run: () => project.new() },
+  open: { name: () => "Open a project", keys: shortcut("O"), run: () => project.open() },
+  save: { name: () => "Save the project", keys: shortcut("S"), run: () => project.save() },
   undo: {
     name: () => (history.undoLabel ? `Undo ${history.undoLabel}` : "Undo"),
     keys: shortcut("Z"),

@@ -1,8 +1,16 @@
 <script lang="ts">
-  import { commands, run } from "./commands";
-  import Icon from "./Icon.svelte";
+  import { commands, run, type Command } from "./commands";
+  import Icon, { type IconName } from "./Icon.svelte";
 
-  const GROUPS = [
+  const GROUPS: { label: string; items: { label: string; icon: IconName; command: Command }[] }[] = [
+    {
+      label: "File",
+      items: [
+        { label: "New", icon: "new", command: commands.new },
+        { label: "Open", icon: "open", command: commands.open },
+        { label: "Save", icon: "save", command: commands.save },
+      ],
+    },
     {
       label: "History",
       items: [
@@ -27,11 +35,11 @@
         { label: "Quantize", icon: "quantize", command: commands.quantize },
       ],
     },
-  ] as const;
+  ];
 
   /** "Split clip at the playhead (⌘E). Select a clip to split" */
-  const tip = (name: string, keys: string, blocked?: string) =>
-    `${name} (${keys})${blocked ? `. ${blocked}` : ""}`;
+  const tip = (name: string, keys?: string, blocked?: string) =>
+    `${name}${keys ? ` (${keys})` : ""}${blocked ? `. ${blocked}` : ""}`;
 </script>
 
 <div class="toolbar">
@@ -40,8 +48,8 @@
       {#each group.items as { label, icon, command } (label)}
         <button
           aria-label={label}
-          title={tip(command.name(), command.keys, command.blocked())}
-          disabled={command.blocked() !== undefined}
+          title={tip(command.name(), command.keys, command.blocked?.())}
+          disabled={command.blocked?.() !== undefined}
           onclick={() => run(command)}><Icon name={icon} size={15} /><span>{label}</span></button
         >
       {/each}
@@ -90,7 +98,8 @@
     color: #5c6067; /* still readable: the row is there to show what exists */
     cursor: default;
   }
-  @media (max-width: 860px) {
+  /* Where the labels stop fitting. */
+  @media (max-width: 940px) {
     button {
       padding: 0 6px;
     }

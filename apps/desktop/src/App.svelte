@@ -68,7 +68,8 @@
     if (e.type === "keydown" && !e.repeat) transport.togglePlay();
   }
   /* A control clicked with the mouse gives focus back, so the next Space or
-     arrow key drives the project rather than lighting up that control. */
+     arrow key drives the project rather than lighting up that control. It does so
+     before the click acts, to leave alone the focus of a dialog that opens. */
   function releaseFocus(e: MouseEvent) {
     if (e.detail > 0 && document.activeElement instanceof HTMLElement && !isTyping(e)) {
       document.activeElement.blur();
@@ -177,14 +178,14 @@
   onkeydowncapture={space}
   onkeyupcapture={space}
   onkeydown={shortcuts}
-  onclick={releaseFocus}
+  onclickcapture={releaseFocus}
   onpointerdowncapture={trackEditor}
   onpagehide={() => project.opened || storeView()}
 />
 
 <div class="app" style="--focus-track:{selection.track.color}">
-  <TransportBar />
   <Toolbar />
+  <TransportBar />
 
   <div class="main">
     <Inspector />
