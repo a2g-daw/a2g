@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { clipDrag } from "./clip-drag.svelte";
+  import { createClip } from "./clip-edit";
   import ClipView from "./ClipView.svelte";
   import Icon from "./Icon.svelte";
   import Meter from "./Meter.svelte";
@@ -42,6 +43,21 @@
     zoomBy(Math.exp(-e.deltaY * 0.005), Math.max(0, anchor));
   }
 
+  const beatAt = (x: number) =>
+    (x - scroller.getBoundingClientRect().left + scroller.scrollLeft - HEADER_W) / ppb;
+
+  /** The track at client `y`; above or below the lanes, the nearest one. */
+  function trackAt(y: number) {
+    const rows = [...scroller.querySelectorAll("[data-track]")];
+    const i = rows.findIndex((row) => y < row.getBoundingClientRect().bottom);
+    return tracks[i < 0 ? tracks.length - 1 : i];
+  }
+  function dragClip(e: PointerEvent) {
+    if (!e.buttons) return clipDrag.release(); // the button went up out of sight
+    const { clientX: x, clientY: y } = e;
+    clipDrag.move({ x, y, beat: beatAt(x) }, trackAt(y), e.shiftKey);
+  }
+
   // Page the view along when the playhead runs out of it.
   $effect(() => {
     if (!transport.playing || transport.scrubbing || clipDrag.clip) return;
@@ -51,8 +67,14 @@
   });
 </script>
 
+<svelte:window
+  onpointermove={dragClip}
+  onpointerup={() => clipDrag.release()}
+  onpointercancel={() => clipDrag.release()}
+/>
+
 <section
-  class="arrangement"
+  class={["arrangement", clipDrag.clip && (clipDrag.grip === "move" ? "moving" : "trimming")]}
   aria-label="Arrangement"
   bind:this={scroller}
   bind:clientWidth={viewW}
@@ -103,6 +125,7 @@
             selection.selectTrack(t.id);
             if (e.target === e.currentTarget) selection.deselectClip();
           }}
+          ondblclick={(e) => e.target === e.currentTarget && createClip(t, beatAt(e.clientX))}
         >
           {#each t.clips as c (c.id)}
             <ClipView track={t} clip={c} {ppb} />
@@ -243,8 +266,14 @@
   .selected .lane {
     background: rgb(255 255 255 / 0.035);
   }
-  .lane.silent {
-    --c: color-mix(in srgb, var(--track) 16%, #4b4e54);
+  .lane.silent :global(.clip) {
+    --c: color-mix(in srgb, var(--clip) 16%, #4b4e54);
+  }
+  .moving :global(*) {
+    cursor: grabbing !important;
+  }
+  .trimming :global(*) {
+    cursor: ew-resize !important;
   }
   .lane.silent :global(.clip:not(.selected) .name) {
     color: var(--text-dim);

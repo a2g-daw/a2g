@@ -1,5 +1,10 @@
 /* Unit conversion and readout formatting shared by every control. */
 
+const mac = /Mac/.test(navigator.platform);
+/** A shortcut as the platform writes it: "⌘E" or "Ctrl+E". */
+export const shortcut = (key: string, shift = false) =>
+  mac ? `${shift ? "⇧" : ""}⌘${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`;
+
 export const TICKS_PER_BEAT = 480;
 
 /** Fader travel (0..1) for a linear gain: +6 dB at the top (gain 2, the

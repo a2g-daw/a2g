@@ -30,23 +30,24 @@ const MIN_LENGTH = 1 / 16; // beats, for fine resizing
 const NEW_VELOCITY = 100; // the .a2g default
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
-const tidy = (v: number) => Math.round(v * 1e6) / 1e6;
+export const tidy = (v: number) => Math.round(v * 1e6) / 1e6;
 const pitchAt = (p: Point) => HIGH - Math.floor(p.row);
-const clipAt = (beat: number) =>
+export const clipAt = (beat: number) =>
   selection.track.clips.find((c) => c.notes && beat >= c.start && beat < c.start + c.duration);
-const count = (verb: string, n: number) => `${verb} ${n === 1 ? "note" : `${n} notes`}`;
+export const count = (verb: string, n: number) => `${verb} ${n === 1 ? "note" : `${n} notes`}`;
 
-/** Every selected note that is visible in the piano roll. */
-function targets(): Target[] {
-  return selection.track.clips.flatMap((clip) =>
+/** Every selected note that is visible in the piano roll, or with `all`, every
+    note of that clip. */
+export function targets(all?: Clip): Target[] {
+  return (all ? [all] : selection.track.clips).flatMap((clip) =>
     clip.audibleNotes
-      .filter((n) => selection.noteIds.has(n.id))
+      .filter((n) => all || selection.noteIds.has(n.id))
       .map((shown) => ({ clip, shown, note: clip.notes!.find((n) => n.id === shown.id)! })),
   );
 }
 
 /** Writes changed notes back. Unchanged ones keep their identity. */
-function write(list: Target[], change: (t: Target) => Partial<Note>) {
+export function write(list: Target[], change: (t: Target) => Partial<Note>) {
   const next = new Map<number, Note>();
   for (const t of list) {
     const fields = change(t);

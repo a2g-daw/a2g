@@ -1,6 +1,6 @@
 <script lang="ts">
   import { drag } from "./drag";
-  import { formatPosition, formatTime } from "./format";
+  import { formatPosition, formatTime, shortcut } from "./format";
   import { history } from "./history.svelte";
   import Icon from "./Icon.svelte";
   import { DEFAULT_TEMPO, transport } from "./state.svelte";
@@ -8,9 +8,8 @@
   const MIN_TEMPO = 40;
   const MAX_TEMPO = 240;
 
-  const mac = /Mac/.test(navigator.platform);
-  const undoKeys = mac ? "⌘Z" : "Ctrl+Z";
-  const redoKeys = mac ? "⇧⌘Z" : "Ctrl+Shift+Z";
+  const undoKeys = shortcut("Z");
+  const redoKeys = shortcut("Z", true);
 </script>
 
 <header class="transport">

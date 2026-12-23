@@ -1,0 +1,110 @@
+/* One-off edits to the selected notes: select all, duplicate, copy, paste and
+   quantize. Notes always stay inside their clip. */
+
+import { toTick } from "./clip-edit";
+import { history } from "./history.svelte";
+import { clipAt, count, targets, tidy, write } from "./note-drag.svelte";
+import { newNoteId, notice, selection, transport, view, type Clip, type Note } from "./state.svelte";
+
+/** The clip being edited: the selected one, or else the one at the playhead. */
+const openClip = (): Clip | undefined => selection.clip ?? clipAt(transport.position);
+
+const NO_CLIP = "Select a clip first";
+
+export function selectAllNotes() {
+  const clip = openClip();
+  if (!clip) return notice.show(NO_CLIP);
+  selection.selectNotes(clip.audibleNotes.map((n) => n.id), clip);
+}
+
+/** Adds notes to their clips as one edit and selects them. What falls past the
+    end of a clip is cut short or left out, and the user is told. */
+function insert(verb: string, wanted: { clip: Clip; note: Omit<Note, "id"> }[]) {
+  const added = wanted
+    .filter(({ clip, note }) => note.start < clip.duration - 1e-6)
+    .map(({ clip, note }) => {
+      const duration = tidy(Math.min(note.duration, clip.duration - note.start));
+      return { clip, note: { ...note, id: newNoteId(), start: tidy(note.start), duration } };
+    });
+  const lost = wanted.length - added.length;
+  if (!added.length) return notice.show("No room before the end of the clip");
+  history.run({ label: count(verb, added.length) }, () => {
+    for (const clip of new Set(added.map((a) => a.clip))) {
+      const own = added.filter((a) => a.clip === clip).map((a) => a.note);
+      clip.notes = [...(clip.notes ?? []), ...own];
+    }
+  });
+  selection.selectNotes(added.map((a) => a.note.id), added[0].clip);
+  if (lost) notice.show(`${count("Left out", lost)} past the end of the clip`);
+}
+
+/** Repeats the selection straight after itself. The distance is rounded up to
+    the grid, so a phrase whose last note stops early still repeats in time. */
+export function duplicateNotes() {
+  const list = targets();
+  if (!list.length) return notice.show("Select notes to duplicate");
+  const starts = list.map((t) => t.clip.start + t.shown.start);
+  const ends = list.map((t, i) => starts[i] + t.shown.duration);
+  const length = Math.max(...ends) - Math.min(...starts);
+  const by = Math.ceil(length / view.grid - 1e-6) * view.grid;
+  insert(
+    "Duplicate",
+    list.map(({ clip, shown }) => ({ clip, note: { ...shown, start: shown.start + by } })),
+  );
+}
+
+/** Copied notes, with starts counted from the first one. */
+let copied: Omit<Note, "id">[] = [];
+
+export function copyNotes() {
+  const list = targets();
+  if (!list.length) return notice.show("Select notes to copy");
+  const from = Math.min(...list.map((t) => t.clip.start + t.shown.start));
+  copied = list.map(({ clip, shown: { pitch, start, duration, velocity } }) => ({
+    pitch,
+    start: clip.start + start - from,
+    duration,
+    velocity,
+  }));
+  notice.show(count("Copied", copied.length));
+}
+
+export function pasteNotes() {
+  if (!copied.length) return notice.show("No notes copied yet");
+  const clip = openClip();
+  if (!clip) return notice.show(NO_CLIP);
+  const at = toTick(transport.position) - clip.start;
+  if (at < 0 || at >= clip.duration) {
+    return notice.show("Move the playhead inside the clip to paste notes");
+  }
+  insert(
+    "Paste",
+    copied.map((n) => ({ clip, note: { ...n, start: n.start + at } })),
+  );
+}
+
+/** Moves note starts to the nearest grid line: the selected notes, or every
+    note of the open clip when none are selected. */
+export function quantizeNotes() {
+  let list = targets();
+  if (!list.length) {
+    const clip = openClip();
+    if (!clip) return notice.show(NO_CLIP);
+    list = targets(clip);
+  }
+  const snapped = (clip: Clip, start: number) => {
+    // Grid lines belong to the project, and clips need not start on one.
+    let at = Math.round((clip.start + start) / view.grid) * view.grid - clip.start;
+    if (at < 0) at += view.grid;
+    if (at >= clip.duration - 1e-6) at -= view.grid;
+    return at < 0 ? start : tidy(at);
+  };
+  const late = list.filter(({ clip, shown }) => Math.abs(snapped(clip, shown.start) - shown.start) > 1e-6);
+  if (!late.length) return notice.show("Already on the grid");
+  history.run({ label: count("Quantize", late.length) }, () =>
+    write(late, ({ clip, shown }) => {
+      const start = snapped(clip, shown.start);
+      return { start, duration: tidy(Math.min(shown.duration, clip.duration - start)) };
+    }),
+  );
+}

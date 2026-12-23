@@ -7,7 +7,7 @@
    A pointer gesture calls begin() once and commit() on release, so it makes
    one entry however far it travelled. One-off edits use run(). */
 
-import { master, tracks, type Channel, type Clip, type Note, type Track } from "./state.svelte";
+import { master, selection, tracks, type Channel, type Clip, type Note, type Track } from "./state.svelte";
 
 const LIMIT = 100;
 const MERGE_MS = 600;
@@ -51,13 +51,14 @@ function restore(s: Snapshot) {
     track.clips = clips.map((c) => c.clip);
     for (const { clip, ...fields } of clips) Object.assign(clip, fields);
   }
+  selection.reconcile();
 }
 
 const sameNotes = (a: Note[] = [], b: Note[] = []) =>
   a === b || (a.length === b.length && a.every((n, i) => n === b[i]));
 
-const sameClip = (a: ClipState, b: ClipState) =>
-  a.clip === b.clip &&
+const sameClip = (a: ClipState, b: ClipState | undefined) =>
+  b !== undefined &&
   a.start === b.start &&
   a.duration === b.duration &&
   a.offset === b.offset &&
@@ -68,7 +69,8 @@ const same = (a: Snapshot, b: Snapshot) =>
   a.lanes.every(
     ({ clips }, i) =>
       clips.length === b.lanes[i].clips.length &&
-      clips.every((c, k) => sameClip(c, b.lanes[i].clips[k])),
+      // The order in the array means nothing, so changing it is not an edit.
+      clips.every((c) => sameClip(c, b.lanes[i].clips.find((other) => other.clip === c.clip))),
   );
 
 /** What an edit is called, and optionally which control made it. */

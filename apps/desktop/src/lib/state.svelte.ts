@@ -21,10 +21,15 @@ export const KIND_LABELS: Record<TrackKind, string> = {
   audio: "Audio",
 };
 
-interface ClipInit {
+let lastClipId = 0;
+export const newClipId = () => `clip-${++lastClipId}`;
+
+export interface ClipInit {
   start: number;
   duration: number;
   name: string;
+  color: string;
+  offset?: number;
   notes?: demo.Note[];
   peaks?: number[];
 }
@@ -32,6 +37,8 @@ interface ClipInit {
 export class Clip {
   readonly id: string;
   readonly name: string;
+  /** From the track it was made on; it stays when the clip changes lanes. */
+  readonly color: string;
   readonly peaks?: number[]; // audio clips, 0..1, PEAKS_PER_BEAT per beat
   notes = $state.raw<Note[] | undefined>(); // MIDI and instrument clips
   start = $state(0); // beats
@@ -41,10 +48,12 @@ export class Clip {
   constructor(id: string, init: ClipInit) {
     this.id = id;
     this.name = init.name;
+    this.color = init.color;
     this.notes = init.notes?.map((n) => ({ ...n, id: newNoteId() }));
     this.peaks = init.peaks;
     this.start = init.start;
     this.duration = init.duration;
+    this.offset = init.offset ?? 0;
   }
   /** Notes inside the clip; trimming hides the rest without losing them. */
   get audibleNotes(): Note[] {
@@ -88,12 +97,12 @@ export class Track extends Channel {
 
   constructor(
     init: { id: string; name: string; kind: TrackKind; color: string; volume: number; pan: number },
-    clips: ClipInit[],
+    clips: Omit<ClipInit, "color">[],
   ) {
     super(init.name, init.color, init.volume, init.pan);
     this.id = init.id;
     this.kind = init.kind;
-    this.clips = clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, c));
+    this.clips = clips.map((c, i) => new Clip(`${init.id}-${i + 1}`, { ...c, color: init.color }));
   }
 }
 
@@ -189,6 +198,14 @@ class Selection {
     track.clips = track.clips.filter((c) => c.id !== this.clipId);
     this.clipId = null;
   }
+  /** After undo or redo: follows the selected clip to the track it is on now,
+      or lets go of it if it no longer exists. */
+  reconcile() {
+    if (this.clip || !this.clipId) return;
+    const home = tracks.find((t) => t.clips.some((c) => c.id === this.clipId));
+    if (home) this.trackId = home.id;
+    else this.clipId = null;
+  }
   /** Moves the track selection up (-1) or down (+1). */
   step(by: number) {
     const i = tracks.indexOf(this.track) + by;
@@ -197,6 +214,20 @@ class Selection {
 }
 
 export const selection = new Selection();
+
+/** A short message in the status bar, mostly for why a command did nothing. */
+class Notice {
+  text = $state("");
+  #timer: ReturnType<typeof setTimeout> | undefined;
+
+  show(text: string) {
+    this.text = text;
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => (this.text = ""), 4000);
+  }
+}
+
+export const notice = new Notice();
 
 /** `grid` is the piano roll's step in beats; `ppb` (pixels per beat) and `rowH`
     (pixels per semitone) are its zoom, kept here so they outlive the tab. */

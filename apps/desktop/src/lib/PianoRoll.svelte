@@ -99,6 +99,7 @@
       c.audibleNotes.map((n) => ({
         ...n,
         start: c.start + n.start,
+        color: c.color,
         selected: selection.noteIds.has(n.id),
       })),
     ),
@@ -306,7 +307,7 @@
           {#each track.clips as c (c.id)}
             <div
               class={["region", { selected: c.id === selection.clipId }]}
-              style="left:{c.start * ppb}px; width:{c.duration * ppb}px"
+              style="--c:{c.color}; left:{c.start * ppb}px; width:{c.duration * ppb}px"
             ></div>
           {/each}
           <div class="beats"></div>
@@ -314,7 +315,7 @@
             <div
               class={["note", { selected: n.selected }]}
               data-id={n.id}
-              style="left:{n.start * ppb}px; width:{n.duration * ppb - 1}px;
+              style="--c:{n.color}; left:{n.start * ppb}px; width:{n.duration * ppb - 1}px;
                      top:{(HIGH - n.pitch) * rowH}px; height:{rowH - 1}px;
                      --v:{Math.round(45 + (n.velocity / 127) * 55)}%"
             >
@@ -344,7 +345,7 @@
           {#each notes as n (n.id)}
             <i
               class={{ selected: n.selected }}
-              style="left:{n.start * ppb}px; height:{(n.velocity / 127) * 100}%"
+              style="--c:{n.color}; left:{n.start * ppb}px; height:{(n.velocity / 127) * 100}%"
             ></i>
           {/each}
         </div>

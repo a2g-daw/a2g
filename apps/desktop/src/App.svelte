@@ -4,11 +4,19 @@
   import Inspector from "./lib/Inspector.svelte";
   import Mixer from "./lib/Mixer.svelte";
   import PianoRoll from "./lib/PianoRoll.svelte";
-  import { formatPosition, pitchName } from "./lib/format";
+  import { copyClip, deleteClip, duplicateClip, pasteClip, splitClip } from "./lib/clip-edit";
+  import { formatPosition, pitchName, shortcut } from "./lib/format";
   import { history } from "./lib/history.svelte";
   import { deleteNotes, noteDrag } from "./lib/note-drag.svelte";
+  import {
+    copyNotes,
+    duplicateNotes,
+    pasteNotes,
+    quantizeNotes,
+    selectAllNotes,
+  } from "./lib/note-edit";
   import { clipDrag } from "./lib/clip-drag.svelte";
-  import { selection, transport, view } from "./lib/state.svelte";
+  import { notice, selection, transport, view } from "./lib/state.svelte";
   import TransportBar from "./lib/TransportBar.svelte";
   import ZoomButtons from "./lib/ZoomButtons.svelte";
 
@@ -87,22 +95,29 @@
       : "Double-click in a clip to add a note";
   });
 
-  function deleteSelected() {
-    if (history.busy) return; // not in the middle of a drag
-    // Working in the piano roll, Delete never falls through to the clip.
-    if (editingNotes && selection.scope === "notes") deleteNotes();
-    else history.run({ label: "Delete clip" }, () => selection.removeClip());
+  // Working in the piano roll, commands never fall through to the clip.
+  const onNotes = $derived(editingNotes && selection.scope === "notes");
+  /** Runs an edit, unless a drag is still going on. */
+  function edit(command: () => void) {
+    if (!history.busy) command();
   }
-  function historyKeys(e: KeyboardEvent) {
+  function commandKeys(e: KeyboardEvent) {
     if (isTyping(e) || e.altKey || !(e.metaKey || e.ctrlKey)) return;
     const k = e.key.toLowerCase();
     if (k === "z" && !e.shiftKey) history.undo();
     else if (k === "z" || (k === "y" && e.ctrlKey)) history.redo();
-    else return;
+    else if (e.shiftKey) return;
+    else if (k === "a" && editingNotes) edit(selectAllNotes);
+    else if (k === "c") edit(onNotes ? copyNotes : copyClip);
+    else if (!"edv".includes(k)) return;
+    else if (e.repeat) e.preventDefault(); // holding a key adds one copy, not many
+    else if (k === "e") edit(splitClip);
+    else if (k === "d") edit(onNotes ? duplicateNotes : duplicateClip);
+    else edit(onNotes ? pasteNotes : pasteClip);
     e.preventDefault();
   }
   function shortcuts(e: KeyboardEvent) {
-    historyKeys(e);
+    commandKeys(e);
     if (isTyping(e) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLInputElement) return; // sliders own their arrow keys
     const track = selection.track;
@@ -111,7 +126,8 @@
     else if (e.repeat) return;
     else if (e.key === "Escape") {
       if (!clipDrag.cancel() && !noteDrag.cancel()) selection.noteIds = new Set();
-    } else if (e.key === "Delete" || e.key === "Backspace") deleteSelected();
+    } else if (e.key === "Delete" || e.key === "Backspace") edit(onNotes ? deleteNotes : deleteClip);
+    else if (e.key === "q" && editingNotes) edit(quantizeNotes);
     else if (e.key === "m") track.muted = !track.muted;
     else if (e.key === "s") track.solo = !track.solo;
     else if (e.key === "r") track.armed = !track.armed;
@@ -170,6 +186,11 @@
               {g.label}
             </button>
           {/each}
+          <button
+            class="quantize"
+            title="Snap the selected notes, or the whole clip, to the grid (Q)"
+            onclick={() => edit(quantizeNotes)}>Quantize</button
+          >
         </div>
         {#if roll}
           <div class="zooms" role="group" aria-label="Piano roll zoom">
@@ -211,8 +232,10 @@
       <span><kbd>S</kbd> Solo</span>
       <span><kbd>R</kbd> Arm</span>
       <span><kbd>Del</kbd> Delete</span>
+      <span><kbd>{shortcut("E")}</kbd> Split</span>
+      <span><kbd>{shortcut("D")}</kbd> Duplicate</span>
     </span>
-    <span class="right">No extensions loaded</span>
+    <span class={["right", { notice: notice.text }]} role="status">{notice.text || "No extensions loaded"}</span>
   </footer>
 </div>
 
@@ -306,6 +329,10 @@
     border: none;
     border-radius: var(--r-s);
   }
+  .tabs .grids .quantize {
+    margin-left: 8px;
+    background: var(--raised);
+  }
   .tabs .grids button:hover {
     background: var(--hover);
   }
@@ -359,7 +386,12 @@
     flex: 1 1 0;
   }
   .right {
+    overflow: hidden;
+    text-overflow: ellipsis;
     text-align: right;
+  }
+  .notice {
+    color: var(--text);
   }
   .keys {
     display: flex;

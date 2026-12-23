@@ -9,30 +9,22 @@
   const selected = $derived(selection.clipId === clip.id);
 
   const dragging = $derived(clipDrag.clip === clip);
-  let pointerX = $state(0); // inside the lane, for the readout
-  let flip = $state(false);
   const readout = $derived.by(() => {
+    if (clipDrag.blocked) return clipDrag.blocked;
     if (clipDrag.grip === "move") return formatPosition(clip.start);
     const edge = clipDrag.grip === "start" ? clip.start : clip.start + clip.duration;
     return `${formatPosition(edge)}, ${formatLength(clip.duration)}`;
   });
 
-  // Measured against the lane every time, so scrolling mid-drag is harmless.
-  function laneX(e: PointerEvent & { currentTarget: HTMLElement }) {
-    return e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().left;
-  }
+  // Only the press is handled here. Arrangement follows the pointer from then
+  // on, because this element goes away when the clip changes lanes.
   function down(e: PointerEvent & { currentTarget: HTMLElement }) {
     if (e.button !== 0) return;
     selection.selectClip(track, clip);
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const lane = e.currentTarget.parentElement!.getBoundingClientRect();
     const grip = ((e.target as HTMLElement).dataset.grip ?? "move") as Grip;
-    clipDrag.press(track, clip, grip, laneX(e) / ppb, e.clientX);
-  }
-  function move(e: PointerEvent & { currentTarget: HTMLElement }) {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    pointerX = laneX(e);
-    flip = e.clientX > window.innerWidth - 220;
-    clipDrag.move(pointerX / ppb, e.clientX, e.shiftKey);
+    const beat = (e.clientX - lane.left) / ppb;
+    clipDrag.press(track, clip, grip, { x: e.clientX, y: e.clientY, beat });
   }
 
   /** Mirrored waveform outline, one unit per beat and one unit high. */
@@ -64,12 +56,10 @@
   class={["clip", { selected, dragging }, dragging && clipDrag.grip]}
   aria-pressed={selected}
   aria-label="{clip.name}, {track.name}"
-  style="left:{clip.start * ppb}px; width:{clip.duration * ppb - 1}px"
+  style="--clip:{clip.color}; left:{clip.start * ppb}px; width:{clip.duration * ppb - 1}px"
   onclick={() => selection.selectClip(track, clip)}
   ondblclick={() => clip.notes && (view.bottomTab = "pianoroll")}
   onpointerdown={down}
-  onpointermove={move}
-  onlostpointercapture={() => clipDrag.release()}
 >
   <span class="name"><span>{clip.name}</span></span>
   {#if clip.peaks}
@@ -86,11 +76,14 @@
   <span class="grip end" data-grip="end"></span>
 </button>
 {#if dragging}
-  <div class={["readout", { flip }]} style="left:{pointerX}px">{readout}</div>
+  <div class={["readout", { flip: clipDrag.pointer.x > window.innerWidth - 220 }]}
+    style="left:{clipDrag.pointer.beat * ppb}px"
+  >{readout}</div>
 {/if}
 
 <style>
   .clip {
+    --c: var(--clip);
     position: absolute;
     top: 3px;
     bottom: 4px;
