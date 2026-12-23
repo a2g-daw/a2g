@@ -1,42 +1,9 @@
 <script lang="ts">
+  import { COMMANDS, TOOLBAR, type CommandId, type Listed } from "./command-list";
   import { commands, run, type Command } from "./commands";
-  import Icon, { type IconName } from "./Icon.svelte";
+  import Icon from "./Icon.svelte";
 
-  const GROUPS: { label: string; items: { label: string; icon: IconName; command: Command }[] }[] = [
-    {
-      label: "File",
-      items: [
-        { label: "New", icon: "new", command: commands.new },
-        { label: "Open", icon: "open", command: commands.open },
-        { label: "Save", icon: "save", command: commands.save },
-      ],
-    },
-    {
-      label: "History",
-      items: [
-        { label: "Undo", icon: "undo", command: commands.undo },
-        { label: "Redo", icon: "redo", command: commands.redo },
-      ],
-    },
-    {
-      label: "Clipboard",
-      items: [
-        { label: "Cut", icon: "cut", command: commands.cut },
-        { label: "Copy", icon: "copy", command: commands.copy },
-        { label: "Paste", icon: "paste", command: commands.paste },
-        { label: "Delete", icon: "delete", command: commands.delete },
-      ],
-    },
-    {
-      label: "Edit",
-      items: [
-        { label: "Split", icon: "split", command: commands.split },
-        { label: "Duplicate", icon: "duplicate", command: commands.duplicate },
-        { label: "Select all", icon: "selectAll", command: commands.selectAll },
-        { label: "Quantize", icon: "quantize", command: commands.quantize },
-      ],
-    },
-  ];
+  const labelOf = (id: CommandId) => (COMMANDS[id] as Listed).short ?? COMMANDS[id].label;
 
   /** "Split clip at the playhead (⌘E). Select a clip to split" */
   const tip = (name: string, keys?: string, blocked?: string) =>
@@ -44,14 +11,16 @@
 </script>
 
 <div class="toolbar">
-  {#each GROUPS as group (group.label)}
+  {#each TOOLBAR as group (group.label)}
     <div class="group" role="group" aria-label={group.label}>
-      {#each group.items as { label, icon, command } (label)}
+      {#each group.items as id (id)}
+        {@const label = labelOf(id)}
+        {@const command: Command = commands[id]}
         <button
           aria-label={label}
           title={tip(command.name(), command.keys, command.blocked?.())}
           disabled={command.blocked?.() !== undefined}
-          onclick={() => run(command)}><Icon name={icon} size={15} /><span>{label}</span></button
+          onclick={() => run(command)}><Icon name={id} size={15} /><span>{label}</span></button
         >
       {/each}
     </div>

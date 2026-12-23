@@ -22,6 +22,11 @@ Selected notes, the clipboard and the undo history are not in the file.
 WARNING: Reloading the page in a browser goes back to the demo project. Save first. The
 desktop app does not ask if you quit it from the Dock, or shut down the computer.
 
+== Exporting
+
+Exports are in *File > Export* in the desktop app. **None of them works yet**, so they are dimmed,
+and each says what it is waiting for. To pass a project on today, send its `.a2g` file.
+
 == Text you can read
 
 An `.a2g` file is plain JSON. This is a complete project with one note:

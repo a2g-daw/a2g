@@ -8,10 +8,12 @@ include::../build/shortcuts.adoc[]
 [#Menus]
 == Menus
 
-The desktop app has these menus, in the menu bar on a Mac and in its window on Windows. *About
-A2G* and *Quit A2G* are in the A2G menu on a Mac. On Windows they are *About A2G* in the Help
-menu and *Exit* in the File menu. A Mac also has the usual Window menu.
+The desktop app has these menus, in the menu bar on a Mac and in its window on Windows. A Mac
+also has the A2G menu, with *About A2G* and *Quit A2G*, the usual Window menu, and *Close
+Window* at the end of the File menu. On Windows, *Exit* is there, and *About A2G* is in the
+Help menu.
 
-A command that cannot run now is not dimmed there. If you choose it, the status bar says why.
+A command that cannot run now is dimmed. The toolbar has the ones used most, and its tooltips
+say why one is dimmed. What is switched on has a tick.
 
 include::../build/menus.adoc[]

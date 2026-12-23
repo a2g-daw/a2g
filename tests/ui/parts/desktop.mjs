@@ -6,12 +6,16 @@ import { appUrl, check, CLIP, clickOn, ev, key, send, sleep, text } from "../bro
 const standIn = () => {
   const callbacks = new Map();
   let id = 0;
-  const shell = (window.shell = { calls: [], answers: {}, menu: new Map(), listeners: {} });
+  const shell = (window.shell = { calls: [], answers: {}, menu: new Map(), submenus: [], listeners: {} });
+  const byRid = (rid) => [...shell.menu.values()].find((i) => i.rid === rid);
   const own = {
     "plugin:menu|new": ({ kind, options, handler }) => {
-      if (kind === "MenuItem") shell.menu.set(options.text.split("\t")[0], { ...options, handler });
-      return [++id, String(id)];
+      if (kind === "MenuItem" || kind === "Check") shell.menu.set(options.text.split("\t")[0], { enabled: true, ...options, handler, rid: ++id });
+      if (kind === "Submenu") shell.submenus.push(options.text);
+      return [id, String(id)];
     },
+    "plugin:menu|set_enabled": ({ rid, enabled }) => void (byRid(rid).enabled = enabled),
+    "plugin:menu|set_checked": ({ rid, checked }) => void (byRid(rid).checked = checked),
     "plugin:event|listen": ({ event, handler }) => ((shell.listeners[event] = handler), ++id),
     "plugin:app|version": () => "0.0.0",
   };
@@ -31,7 +35,10 @@ const standIn = () => {
   };
   let n = {};
   shell.pick = (label) => {
-    const { handler } = shell.menu.get(label);
+    const item = shell.menu.get(label);
+    if (!item.enabled) throw new Error(`${label} is dimmed`);
+    if ("checked" in item) item.checked = !item.checked; // as the system does
+    const { handler } = item;
     n[label] ??= 0;
     callbacks.get(handler.id)({ index: n[label]++, message: label });
   };
@@ -61,10 +68,52 @@ const edit = async () => {
 // The menus.
 {
   const made = await ev("[...shell.menu.keys()]");
-  const wanted = MENUS.flatMap((m) => m.items).filter((i) => i !== "-").length + 1; // and Quit
+  const flat = (items) => items.flatMap((i) => i.items ? flat(i.items) : i === "-" ? [] : [i]);
+  const wanted = flat(MENUS).length + 2; // and Close and Quit
   check("the menus have every command", made.length === wanted, made.join(", "));
   const plain = await ev("[...shell.menu.values()].filter(i => i.accelerator && !/^Cmd\\+/.test(i.accelerator)).length");
   check("...and take no key that belongs to text", plain === 0);
+  const top = await ev("shell.submenus.join()");
+  check("the menus, from the left", top === "Export,A2G,File,Edit,Track,Transport,View,Window,Help", top);
+}
+/** The items of these names that can be picked. */
+const live = (...labels) => ev(`${JSON.stringify(labels)}.filter(l => shell.menu.get(l).enabled).join()`);
+const on = (...labels) => ev(`${JSON.stringify(labels)}.filter(l => shell.menu.get(l).checked).join()`);
+{
+  const exports = await ev("[...shell.menu.values()].filter(i => / – /.test(i.text)).map(i => i.text + (i.enabled ? '!' : '')).join()");
+  check(
+    "Export has what is to come, dimmed, with the reason",
+    exports === "Audio Mixdown (WAV) – needs the audio engine,Stems (One WAV per Track) – needs the audio engine,MIDI File – not built yet",
+    exports,
+  );
+  const EDIT = ["Undo", "Redo", "Cut", "Copy", "Paste", "Duplicate", "Delete", "Select All", "Split at Playhead", "Quantize"];
+  await clickOn('[aria-label="Select Guitar"]');
+  check("the Edit menu dims what cannot run, as the toolbar does", (await live(...EDIT)) === "Select All", await live(...EDIT));
+  await clickOn(CLIP("piano", 1));
+  check("...and follows the selection", (await live(...EDIT)) === "Cut,Copy,Duplicate,Delete,Select All", await live(...EDIT));
+  const ticks = () => on("Mute", "Solo", "Arm for Recording", "Loop", "Metronome", "Mixer", "Piano Roll");
+  check("ticks show what is on", (await ticks()) === "Mixer", await ticks());
+  for (const label of ["Mute", "Metronome", "Piano Roll", "Piano Roll"]) await pick(label);
+  check("...and stay true, also when nothing changes", (await ticks()) === "Mute,Metronome,Piano Roll", await ticks());
+  await key("m", "KeyM");
+  await key("c", "KeyC");
+  await pick("Mixer");
+  check("...and when a key does it", (await ticks()) === "Mixer", await ticks());
+  check("Loop waits for a region", (await live("Loop")) === "");
+  const rows = () => ev("[...document.querySelectorAll('.row .tname')].map(e => e.textContent.trim()).join()");
+  const before = await rows();
+  await pick("Add Audio Track");
+  check("Track adds a track", (await rows()) === before.replace("Piano,", "Piano,Audio 1,"), await rows());
+  await pick("Delete Track");
+  check("...and deletes it", (await rows()) === before, await rows());
+  await pick("Play or Pause");
+  check("Transport plays", await ev("!!document.querySelector('[aria-label=Pause]')"));
+  await pick("Stop");
+  await pick("Return to Start");
+  check("...stops and returns", (await text(".pos b")) === "1.1.000");
+  check("all of that on the same menus", (await ev("shell.submenus.length")) === 9);
+  await send("Page.navigate", { url: appUrl });
+  await sleep(2000);
 }
 
 // Saving.
@@ -97,7 +146,7 @@ check("a failed save says so and stays unsaved", (await dirty()) && /^Not saved.
 await calls();
 await key("n", "KeyN", 4);
 check("New asks about unsaved edits", await asked());
-await pick("Redo");
+await pick("Save As…");
 await clickOn("dialog .save");
 await sleep(80);
 check("...and if saving fails, the project stays", (await file()) === "Second.a2g" && (await dirty()));
@@ -126,6 +175,7 @@ check("a file that cannot be read is said", (await said()) === "Cannot open /x.a
   await rename(2);
   await sleep(80);
   const typing = await ev("document.activeElement.matches('input.tname')");
+  check("while a name is typed, the Edit menu is for its text", (await live("Copy", "Paste", "Split at Playhead")) === "Copy,Paste");
   await calls();
   await pick("Paste");
   made = await calls();
@@ -144,7 +194,7 @@ check("a file that cannot be read is said", (await said()) === "Cannot open /x.a
   const was = await ev("document.querySelectorAll('.arrangement .clip').length");
   await key("m", "KeyM");
   await pick("Select All");
-  await pick("Delete");
+  await pick("Mute");
   check("...and has the app to itself", (await ev("document.querySelectorAll('.arrangement .clip').length")) === was && !(await dirty()));
   await clickOn("dialog button");
   check("...until it is closed", !(await asked()));
@@ -173,4 +223,5 @@ await clickOn("dialog .discard");
 await sleep(80);
 check("...or just closes", names(await calls()) === "plugin:window|destroy");
 await pick("Quit A2G");
-check("Quit takes the same way", names(await calls()) === "plugin:window|close");
+await pick("Close Window");
+check("Quit and Close Window take the same way", names(await calls()) === "plugin:window|close plugin:window|close");

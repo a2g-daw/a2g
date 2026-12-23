@@ -17,7 +17,7 @@
         <h3>{group.title}</h3>
         {#if group.note}<p>{group.note}</p>{/if}
         <dl>
-          {#each group.keys as row (row.does)}
+          {#each group.keys.filter((row) => keys(row).length) as row (row.does)}
             <div>
               <dt>{#each keys(row) as key (key)}<kbd>{key}</kbd>{/each}</dt>
               <dd>{row.does}</dd>

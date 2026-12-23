@@ -13,6 +13,7 @@ Nothing has been released yet. This is everything so far.
 
 - **Desktop app** (Tauri 2), built and tried on a Mac so far. It saves to real files, with
   Save As, asks about unsaved edits before it closes, and has native menus.
+  File > Export shows what is planned; nothing can be exported yet.
 - **Arrangement**: tracks that can be added, renamed, duplicated, reordered and resized;
   clips that can be created, moved across tracks, trimmed, split, duplicated, cut, copied
   and pasted, one or several at a time; box selection, snap, loop, named markers and zoom.

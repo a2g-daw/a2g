@@ -26,7 +26,14 @@ const table = (cols, head, rows) => [
   "|===",
   "",
 ];
-const does = (row) => row.does + (row.desktop ? " _(desktop app)_" : "");
+const does = (row) => row.does + (row.desktop ? " _(desktop app)_" : "") + (row.waits ? ` _(${row.waits})_` : "");
+/** The commands of a menu, each with its label, which has the submenu in front. */
+const inMenu = (items, path = "") =>
+  items.flatMap((entry) => {
+    if (entry === "-") return [];
+    if (typeof entry === "string") return [{ ...COMMANDS[entry], desktop: undefined, label: path + COMMANDS[entry].label }];
+    return inMenu(entry.items, `${path}${entry.title} > `);
+  });
 
 write(
   "shortcuts.adoc",
@@ -43,9 +50,7 @@ write(
     ...table(
       "2,2,2,4",
       ["Command", "Mac", "Windows", "Action"],
-      items
-        .filter((id) => id !== "-")
-        .map((id) => [COMMANDS[id].label, keys("mac", COMMANDS[id]), keys("windows", COMMANDS[id]), COMMANDS[id].does]),
+      inMenu(items).map((row) => [row.label, keys("mac", row), keys("windows", row), does(row)]),
     ),
   ]),
 );

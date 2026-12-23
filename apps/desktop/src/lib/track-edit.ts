@@ -3,6 +3,7 @@
 import { contentsOf } from "./clip-edit";
 import { history } from "./history.svelte";
 import { PALETTE } from "./palette";
+import { revealTrack } from "./reveal";
 import { Clip, KIND_LABELS, newClipId, newTrackId, notice, selection, Track, tracks, type TrackKind } from "./state.svelte";
 
 /** The first palette colour that the fewest tracks use. */
@@ -21,6 +22,7 @@ function numbered(base: string, from: number): string {
 function insertBelow(label: string, above: Track, track: Track) {
   history.run({ label }, () => tracks.splice(tracks.indexOf(above) + 1, 0, track));
   selection.selectTrack(track.id);
+  revealTrack();
 }
 
 /** Adds an empty track below the selected one. */
@@ -44,8 +46,10 @@ export function renameTrack(track: Track, name: string) {
   if (wanted) history.run({ label: "Rename track" }, () => (track.name = wanted));
 }
 
+export const deleteTrackBlocked = () => (tracks.length === 1 ? "A project needs at least one track" : undefined);
 export function deleteTrack(track: Track) {
-  if (tracks.length === 1) return notice.show("A project needs at least one track");
+  const blocked = deleteTrackBlocked();
+  if (blocked) return notice.show(blocked);
   const i = tracks.indexOf(track);
   history.run({ label: "Delete track" }, () => tracks.splice(i, 1));
   selection.reconcile(i);

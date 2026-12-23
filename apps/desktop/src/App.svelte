@@ -10,9 +10,8 @@
   import { desktop, editText } from "./lib/desktop";
   import { alt, formatPosition, pitchName, shifted } from "./lib/format";
   import Grids from "./lib/Grids.svelte";
-  import { history, toggleArm, toggleMute, toggleSolo } from "./lib/history.svelte";
-  import { addMarker } from "./lib/markers";
-  import { installMenus } from "./lib/menu";
+  import { history } from "./lib/history.svelte";
+  import { installMenus, TEXT_COMMANDS } from "./lib/menu";
   import { noteDrag } from "./lib/note-drag.svelte";
   import { clipDrag } from "./lib/clip-drag.svelte";
   import { clipMarquee } from "./lib/clip-marquee.svelte";
@@ -77,7 +76,7 @@
     if (e.code !== "Space" || isTyping(e) || asking) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === "keydown" && !e.repeat) transport.togglePlay();
+    if (e.type === "keydown" && !e.repeat) commands.play.run();
   }
   /* A control clicked with the mouse gives focus back, so the next Space or
      arrow key drives the project rather than lighting up that control. It does so
@@ -119,8 +118,8 @@
       : "Double-click in a clip to add a note";
   });
 
-  /** The file commands work even while a name is being typed; that is confirmed first. */
-  function runOnFile(command: Command) {
+  /** For what works even while a name is being typed; that is confirmed first. */
+  function runConfirmed(command: Command) {
     if (isTextField(document.activeElement)) (document.activeElement as HTMLElement).blur();
     run(command);
   }
@@ -133,22 +132,25 @@
       : { s: commands.save, o: commands.open, n: desktop && commands.new }[k];
     if (!command) return;
     e.preventDefault();
-    if (!e.repeat && !asking) runOnFile(command);
+    if (!e.repeat && !asking) runConfirmed(command);
   }
   function runFromMenu(id: CommandId) {
-    if (id === "quit") return getCurrentWindow().close(); // asks about unsaved edits
+    if (id === "quit" || id === "close") return getCurrentWindow().close(); // asks about unsaved edits
     if (asking) return;
     if (id === "shortcuts") listingShortcuts = true;
     else if (id === "zoomIn") zoomTime(ZOOMS[0].step);
     else if (id === "zoomOut") zoomTime(1 / ZOOMS[0].step);
     else if (id === "fit") fit();
-    else if (id === "new" || id === "open" || id === "save" || id === "saveAs") runOnFile(commands[id]);
-    else if (isTextField(document.activeElement)) editText(id);
-    else run(commands[id]);
+    else if (isTextField(document.activeElement) && TEXT_COMMANDS.has(id)) editText(id);
+    else if (id in commands) runConfirmed(commands[id as keyof typeof commands]);
   }
+  let typing = $state(false);
+  let updateMenus = $state.raw<(typing: boolean) => void>();
+  $effect(() => updateMenus?.(typing));
   $effect(() => {
     if (!desktop) return;
-    installMenus(runFromMenu).catch((e) => notice.show(`The menus could not be set up: ${e}`));
+    // Untracked, or the menus would be made anew with every change.
+    untrack(() => installMenus(runFromMenu)).then((update) => (updateMenus = update), (e) => notice.show(`The menus could not be set up: ${e}`));
     const listening = getCurrentWindow().onCloseRequested(async (e) => {
       if (!(await project.mayClose())) e.preventDefault();
     });
@@ -210,7 +212,6 @@
     commandKeys(e);
     if (isTyping(e) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLInputElement) return; // sliders own their arrow keys
-    const track = selection.track;
     if (ARROWS[e.key]) arrowKey(e, ARROWS[e.key]);
     else if (zoomKey(e)) e.preventDefault();
     else if (e.repeat) return;
@@ -219,13 +220,13 @@
       if (!dragging) selection.noteIds = new Set();
     } else if (e.key === "Delete" || e.key === "Backspace") run(commands.delete);
     else if (e.key === "q" && editingNotes()) run(commands.quantize);
-    else if (e.shiftKey && e.key.toLowerCase() === "m") history.busy || addMarker();
-    else if (e.key === "l") transport.toggleLoop();
-    else if (e.key === "c") transport.metronome = !transport.metronome;
+    else if (e.shiftKey && e.key.toLowerCase() === "m") run(commands.marker);
+    else if (e.key === "l") commands.loop.run();
+    else if (e.key === "c") commands.metronome.run();
     else if (e.key === "f") fit();
-    else if (e.key === "m") toggleMute(track);
-    else if (e.key === "s") toggleSolo(track);
-    else if (e.key === "r") toggleArm(track);
+    else if (e.key === "m") commands.mute.run();
+    else if (e.key === "s") commands.solo.run();
+    else if (e.key === "r") commands.arm.run();
     else return;
     e.preventDefault();
   }
@@ -238,6 +239,8 @@
   onkeydown={shortcuts}
   onclickcapture={releaseFocus}
   onpointerdowncapture={trackEditor}
+  onfocusin={(e) => (typing = isTyping(e))}
+  onfocusout={() => (typing = false)}
   onpagehide={() => project.opened || storeView()}
 />
 
@@ -278,10 +281,10 @@
       onkeydown={resizeKey}
     ></div>
     <div class="tabs">
-      <button aria-pressed={view.bottomTab === "mixer"} onclick={() => (view.bottomTab = "mixer")}>
+      <button aria-pressed={view.bottomTab === "mixer"} onclick={commands.mixer.run}>
         Mixer
       </button>
-      <button aria-pressed={view.bottomTab === "pianoroll"} onclick={() => (view.bottomTab = view.editor = "pianoroll")}>
+      <button aria-pressed={view.bottomTab === "pianoroll"} onclick={commands.pianoRoll.run}>
         Piano Roll
       </button>
       {#if editingNotes()}

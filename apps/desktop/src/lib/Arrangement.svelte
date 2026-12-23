@@ -11,7 +11,6 @@
   import Menu, { type MenuItem } from "./Menu.svelte";
   import Meter from "./Meter.svelte";
   import { nameKey } from "./name-field";
-  import { revealTrack } from "./reveal";
   import Ruler from "./Ruler.svelte";
   import {
     BEATS_PER_BAR,
@@ -206,10 +205,7 @@
     const items = KINDS.map((kind) => ({
       label: KIND_LABELS[kind],
       icon: kind as IconName,
-      run: () => {
-        addTrack(kind);
-        revealTrack();
-      },
+      run: () => addTrack(kind),
     }));
     menu = { x: left, y: bottom + 4, label: "Add track", items };
   }
@@ -219,13 +215,7 @@
     selection.selectTrack(track.id);
     const items = [
       { label: "Rename", run: () => (renaming = track.id) },
-      {
-        label: "Duplicate track",
-        run: () => {
-          duplicateTrack(track);
-          revealTrack();
-        },
-      },
+      { label: "Duplicate track", run: () => duplicateTrack(track) },
       { label: "Delete track", run: () => deleteTrack(track) },
     ];
     menu = { x: e.clientX, y: e.clientY, label: track.name, items };

@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { commands, run } from "./commands";
   import { drag } from "./drag";
   import { formatPosition, formatTime, shifted } from "./format";
   import { history, tempoEdit } from "./history.svelte";
   import Icon from "./Icon.svelte";
-  import { addMarker } from "./markers";
   import { previewSound } from "./preview-sound.svelte";
   import { project } from "./project.svelte";
   import { DEFAULT_TEMPO, transport } from "./state.svelte";
@@ -41,21 +41,21 @@
   </div>
 
   <div class="controls" role="group" aria-label="Transport">
-    <button aria-label="Return to start" title="Return to start" onclick={() => transport.toStart()}>
+    <button aria-label="Return to start" title="Return to start" onclick={commands.toStart.run}>
       <Icon name="toStart" />
     </button>
     <button
       class={["play", { active: transport.playing }]}
       aria-label={transport.playing ? "Pause" : "Play"}
       title="{transport.playing ? 'Pause' : 'Play'} (Space)"
-      onclick={() => transport.togglePlay()}
+      onclick={commands.play.run}
     >
       <Icon name={transport.playing ? "pause" : "play"} />
     </button>
     <button
       aria-label="Stop"
       title="Stop. Press again to return to start."
-      onclick={() => transport.stop()}
+      onclick={commands.stop.run}
     >
       <Icon name="stop" />
     </button>
@@ -76,14 +76,14 @@
       aria-label="Loop"
       aria-pressed={transport.looping}
       title="Loop on or off (L). Drag along the ruler to set the region."
-      onclick={() => transport.toggleLoop()}
+      onclick={commands.loop.run}
     >
       <Icon name="loop" />
     </button>
     <button
       aria-label="Add marker"
       title="Add a marker at the playhead ({shifted('M')})"
-      onclick={() => history.busy || addMarker()}
+      onclick={() => run(commands.marker)}
     >
       <Icon name="marker" />
     </button>
@@ -92,7 +92,7 @@
       aria-label="Metronome"
       aria-pressed={transport.metronome}
       title="Metronome on or off (C). It clicks and flashes on each beat."
-      onclick={() => (transport.metronome = !transport.metronome)}
+      onclick={commands.metronome.run}
     >
       <Icon name="metronome" />
     </button>

@@ -1,4 +1,5 @@
-/* The commands of the toolbar, which the keyboard shares. The editing ones act on
+/* What the commands do, for the menus, the toolbar and the keyboard. Their labels and keys
+   are in command-list.ts. The editing ones act on
    what the user is working on: notes in the piano roll, or else the selected clips. */
 
 import {
@@ -18,10 +19,11 @@ import {
   splitClips,
   splittable,
 } from "./clip-edit";
-import { COMMANDS } from "./command-list";
+import { COMMANDS, type CommandId } from "./command-list";
 import { desktop } from "./desktop";
 import { shortcut } from "./format";
-import { history } from "./history.svelte";
+import { history, toggleArm, toggleMute, toggleSolo } from "./history.svelte";
+import { addMarker } from "./markers";
 import { count, deleteNotes, nudgeNotes, targets } from "./note-drag.svelte";
 import {
   copyNotes,
@@ -37,7 +39,8 @@ import {
 } from "./note-edit";
 import { project } from "./project.svelte";
 import { revealTrack } from "./reveal";
-import { clipboard, GRIDS, selection, view } from "./state.svelte";
+import { clipboard, GRIDS, selection, transport, view } from "./state.svelte";
+import { addTrack, deleteTrack, deleteTrackBlocked, duplicateTrack } from "./track-edit";
 
 export interface Command {
   /** What it would do now, such as "Duplicate notes". */
@@ -46,6 +49,8 @@ export interface Command {
   keys?: string;
   /** Why it cannot run now, or undefined if it can. */
   blocked?: () => string | undefined;
+  /** For one that switches something: whether it is on. */
+  on?: () => boolean;
   run: () => void;
 }
 
@@ -144,4 +149,29 @@ export const commands = {
       editingNotes() ? quantizeBlocked() : "Open a MIDI or instrument track in the Piano Roll first",
     run: quantizeNotes,
   },
-} satisfies Record<string, Command>;
+  addMidi: { name: () => "Add a MIDI track", run: () => addTrack("midi") },
+  addInstrument: { name: () => "Add an instrument track", run: () => addTrack("instrument") },
+  addAudio: { name: () => "Add an audio track", run: () => addTrack("audio") },
+  duplicateTrack: { name: () => "Duplicate the track", run: () => duplicateTrack(selection.track) },
+  deleteTrack: { name: () => "Delete the track", blocked: deleteTrackBlocked, run: () => deleteTrack(selection.track) },
+  mute: { name: () => "Mute", on: () => selection.track.muted, run: () => toggleMute(selection.track) },
+  solo: { name: () => "Solo", on: () => selection.track.solo, run: () => toggleSolo(selection.track) },
+  arm: { name: () => "Arm for recording", on: () => selection.track.armed, run: () => toggleArm(selection.track) },
+  play: { name: () => (transport.playing ? "Pause" : "Play"), run: () => transport.togglePlay() },
+  stop: { name: () => "Stop", run: () => transport.stop() },
+  toStart: { name: () => "Return to start", run: () => transport.toStart() },
+  loop: {
+    name: () => "Loop",
+    blocked: () => (transport.region ? undefined : "Drag along the ruler to set a loop first"),
+    on: () => transport.looping,
+    run: () => transport.toggleLoop(),
+  },
+  metronome: { name: () => "Metronome", on: () => transport.metronome, run: () => (transport.metronome = !transport.metronome) },
+  marker: { name: () => "Add a marker at the playhead", run: addMarker },
+  mixer: { name: () => "Show the mixer", on: () => view.bottomTab === "mixer", run: () => (view.bottomTab = "mixer") },
+  pianoRoll: {
+    name: () => "Show the piano roll",
+    on: () => view.bottomTab === "pianoroll",
+    run: () => (view.bottomTab = view.editor = "pianoroll"),
+  },
+} satisfies Partial<Record<CommandId, Command>>;

@@ -48,7 +48,7 @@ for may differ. These differences are intended:
 
 - Menus: in the menu bar on a Mac, in the window on Windows, from one definition
   (`MENUS` in `command-list.ts`). About and Quit are in the A2G menu on a Mac; on Windows
-  About is in Help, and Exit in File. Only a Mac has a Window menu, where Cmd+M and Cmd+W live.
+  About is in Help, and Exit in File, where a Mac has Close Window. Only a Mac has a Window menu.
 - Keys: Cmd on a Mac, Ctrl on Windows; Quit is Cmd+Q or Alt+F4. On Windows the menus only
   show the keys and the page acts on them, because the web view does not pass them on.
 - File dialogs are the system's own.
