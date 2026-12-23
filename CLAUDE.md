@@ -16,6 +16,12 @@ Concept notes (owner's master copy, Japanese) live outside this repo at
   strict typing, JSON Schema versioning).
 - Design: standards built in, niches as extensions; first-party features
   are built on the public extension API (dogfooding, VS Code model).
+- **Built-in features come first.** A2G is to match existing DAWs with its
+  standard features alone, and to pass them by improving and adding in cycles.
+- Decide soberly what is left to extensions. A feature that belongs in the
+  core is never pushed out to an extension because that is easier.
+- **Agent chat is not a core feature.** It is an extension that ships with
+  A2G, built on the public API / MCP. The API comes first, then the chat.
 - Docs and README in English. Specs in `openspec/` (OpenSpec flow:
   spec first, then implementation; tests verify against spec).
 - CI: local scripts (`scripts/ci.sh`) first; keep GitHub Actions minimal.

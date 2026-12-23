@@ -38,8 +38,22 @@ edge to trim it.
 * kbd:[Escape] during a drag puts everything back.
 
 Clips on a track never overlap. A clip stops at its neighbour.
-Copy, Paste, Duplicate, Delete and Split act on the selected clip. Paste and Split use
-the playhead.
+Cut, Copy, Paste, Duplicate, Delete and Split act on the selected clip. Paste and Split
+use the playhead.
+
+== Several clips at once
+
+kbd:[Shift]-click adds a clip to the selection or takes it out, on any track. A plain
+click selects one clip again.
+
+* Drag any selected clip to move them all, by the same distance and the same number of
+tracks. If one of them cannot go there, all of them stay where they were, and a note at
+the pointer says why.
+* Cut, Copy, Duplicate and Delete take all of them, each as one step to undo.
+* Paste keeps their distances. The earliest clip goes to the playhead, or as near to it as
+they all fit. The clip you selected last goes to the selected track, and the others as
+many tracks away from it as before.
+* Trimming and Split are for one clip.
 
 == Zoom
 

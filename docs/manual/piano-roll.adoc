@@ -30,8 +30,8 @@ selected, it does so for the whole clip.
 
 == Copying notes
 
-Copy, Paste, Duplicate and Delete act on notes after you have clicked in the piano roll,
-and on the clip after you have clicked in the arrangement. Notes are pasted at the
+Cut, Copy, Paste, Duplicate and Delete act on notes after you have clicked in the piano roll,
+and on clips after you have clicked in the arrangement. Notes are pasted at the
 playhead, which must be inside the clip.
 
 == Zoom

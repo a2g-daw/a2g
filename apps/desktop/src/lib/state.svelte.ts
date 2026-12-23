@@ -185,7 +185,10 @@ export function isAudible(track: Track): boolean {
 
 class Selection {
   trackId = $state("piano");
+  /** The main selected clip, which the inspector and the piano roll show. */
   clipId = $state<string | null>("piano-1");
+  /** Clips selected along with it, on any track. */
+  #others = $state.raw<ReadonlySet<string>>(new Set());
   noteIds = $state.raw<ReadonlySet<number>>(new Set());
   /** Where the user last worked, which decides what Delete removes. */
   scope = $state<"clip" | "notes">("clip");
@@ -195,6 +198,12 @@ class Selection {
   }
   get clip(): Clip | undefined {
     return this.track.clips.find((c) => c.id === this.clipId);
+  }
+  hasClip = (clip: Clip) => clip.id === this.clipId || this.#others.has(clip.id);
+  /** Every selected clip and its track, the main one first. */
+  get clips(): { track: Track; clip: Clip }[] {
+    const all = tracks.flatMap((track) => track.clips.filter(this.hasClip).map((clip) => ({ track, clip })));
+    return all.sort((a, b) => Number(b.clip.id === this.clipId) - Number(a.clip.id === this.clipId));
   }
   selectTrack(id: string) {
     if (id === this.trackId) return;
@@ -206,24 +215,41 @@ class Selection {
     this.trackId = track.id;
     this.clipId = clip.id;
   }
+  /** Selects one more clip, or one that is selected already, as the main one. */
+  addClip(track: Track, clip: Clip) {
+    const others = new Set(this.#others);
+    if (this.clipId) others.add(this.clipId);
+    others.delete(clip.id);
+    this.selectClip(track, clip);
+    this.#others = others;
+  }
+  /** Lets go of one clip. Another selected one takes over as the main one. */
+  dropClip(clip: Clip) {
+    const [next, ...rest] = this.clips.filter((c) => c.clip !== clip);
+    if (!next) return this.deselectClip();
+    this.selectClip(next.track, next.clip);
+    this.#others = new Set(rest.map((c) => c.clip.id));
+  }
   /** Selects notes, and optionally the clip they belong to. */
   selectNotes(ids: Iterable<number>, clip?: Clip) {
+    this.#others = new Set(); // the piano roll works on one clip
     this.scope = "notes";
     this.noteIds = new Set(ids);
     if (clip) this.clipId = clip.id;
   }
   deselectClip() {
     this.clipId = null;
+    this.#others = new Set();
     this.scope = "clip";
     this.noteIds = new Set();
   }
-  removeClip() {
-    const track = this.track;
-    track.clips = track.clips.filter((c) => c.id !== this.clipId);
-    this.clipId = null;
+  /** Takes the selected clips out of the project. */
+  removeClips() {
+    for (const { track, clip } of this.clips) track.clips = track.clips.filter((c) => c !== clip);
+    this.deselectClip();
   }
-  /** After tracks or clips came or went: follows the selected clip to the track
-      it is on now, or lets go of it. If the selected track is gone, takes the
+  /** After tracks or clips came or went: follows the main clip to the track it is
+      on now, or lets go of it. If the selected track is gone, takes the
       one now at `index`, where it was. */
   reconcile(index: number) {
     if (!tracks.some((t) => t.id === this.trackId)) {
@@ -232,7 +258,7 @@ class Selection {
     if (this.clip || !this.clipId) return;
     const home = tracks.find((t) => t.clips.some((c) => c.id === this.clipId));
     if (home) this.trackId = home.id;
-    else this.clipId = null;
+    else this.deselectClip();
   }
   /** Moves the track selection up (-1) or down (+1). */
   step(by: number) {
@@ -245,7 +271,9 @@ export const selection = new Selection();
 
 /** What was last copied. Clips and notes are kept apart. */
 class Clipboard {
-  clip = $state.raw<ClipInit | null>(null);
+  /** The main clip first. Starts are counted from the earliest clip, and `lane` is
+      how many tracks below the main clip's track each one was. */
+  clips = $state.raw<readonly (ClipInit & { lane: number })[]>([]);
   /** Starts are counted from the first note. */
   notes = $state.raw<readonly Omit<Note, "id">[]>([]);
 }

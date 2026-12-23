@@ -21,7 +21,7 @@ import {
 await send("Page.navigate", { url: appUrl });
 await sleep(2000);
 const FILE = ["New", "Open", "Save"],
-  ALL = ["Undo", "Redo", "Copy", "Paste", "Delete", "Split", "Duplicate", "Select all", "Quantize"],
+  ALL = ["Undo", "Redo", "Cut", "Copy", "Paste", "Delete", "Split", "Duplicate", "Select all", "Quantize"],
   B = (n) => `.toolbar [aria-label="${n}"]`,
   press1 = (n) => clickOn(B(n));
 const live = () =>
@@ -51,6 +51,7 @@ check(
 const keys = {
   Undo: "⌘Z",
   Redo: "⇧⌘Z",
+  Cut: "⌘X",
   Copy: "⌘C",
   Paste: "⌘V",
   Delete: "Del",
@@ -105,7 +106,7 @@ check(
 );
 await clickOn(CLIP("piano", 1));
 await head(4);
-await can("a clip: copy, delete, duplicate", "Copy,Delete,Duplicate");
+await can("a clip: copy, delete, duplicate", "Cut,Copy,Delete,Duplicate");
 check(
   "...not split, away from the playhead",
   (await tip("Split")).endsWith("Move the playhead inside the selected clip to split it"),
@@ -114,10 +115,10 @@ check(
 await press1("Split");
 check("a disabled button does nothing", (await clips("piano")) === 3);
 await head(20);
-await can("playhead inside it: split as well", "Copy,Delete,Split,Duplicate");
+await can("playhead inside it: split as well", "Cut,Copy,Delete,Split,Duplicate");
 await press1("Split");
 check("Split splits", (await clips("piano")) === 4);
-await can("...and can be undone", "Undo,Copy,Delete,Duplicate");
+await can("...and can be undone", "Undo,Cut,Copy,Delete,Duplicate");
 check("the tooltip names the edit", (await tip("Undo")) === "Undo Split clip (⌘Z)", await tip("Undo"));
 await press1("Undo");
 check("Undo undoes", (await clips("piano")) === 3);
@@ -192,8 +193,8 @@ check(
 check("...all with their shortcuts", (await tipsOk()) === "", await tipsOk());
 await key("Escape");
 check(
-  "no notes selected: no copy, delete or duplicate",
-  !/Copy|Delete|Duplicate/.test(await live()),
+  "no notes selected: no cut, copy, delete or duplicate",
+  !/Cut|Copy|Delete|Duplicate/.test(await live()),
   await live(),
 );
 const n = await box("(document.querySelectorAll('.note')[0])");
@@ -268,7 +269,7 @@ for (const [w, h] of [
   }
 }
 await send("Emulation.setDeviceMetricsOverride", {
-  width: 941,
+  width: 1001,
   height: 760,
   deviceScaleFactor: 1,
   mobile: false,

@@ -346,8 +346,10 @@
             role="group"
             aria-label="{t.name} clips"
             onpointerdown={(e) => {
+              const empty = e.target === e.currentTarget;
+              if (empty && e.shiftKey) return; // a missed Shift-click loses nothing
               selection.selectTrack(t.id);
-              if (e.target === e.currentTarget) selection.deselectClip();
+              if (empty) selection.deselectClip();
             }}
             ondblclick={(e) => e.target === e.currentTarget && createClip(t, beatAt(e.clientX))}
           >

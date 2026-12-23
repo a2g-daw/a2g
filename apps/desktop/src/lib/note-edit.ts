@@ -1,10 +1,10 @@
-/* One-off edits to the selected notes: select all, duplicate, copy, paste and
+/* One-off edits to the selected notes: select all, duplicate, cut, copy, paste and
    quantize. Notes always stay inside their clip. "...Blocked" is as in
    clip-edit.ts. */
 
 import { toTick } from "./clip-edit";
 import { history } from "./history.svelte";
-import { clipAt, count, targets, tidy, write } from "./note-drag.svelte";
+import { clipAt, count, deleteNotes, targets, tidy, write } from "./note-drag.svelte";
 import { clipboard, newNoteId, notice, selection, transport, view, type Clip, type Note } from "./state.svelte";
 
 /** The clip being edited: the selected one, or else the one at the playhead. */
@@ -56,7 +56,7 @@ export function duplicateNotes() {
   );
 }
 
-export function copyNotes() {
+export function copyNotes(verb = "Copied") {
   const list = targets();
   if (!list.length) return notice.show(notesBlocked("copy") ?? "");
   const from = Math.min(...list.map((t) => t.clip.start + t.shown.start));
@@ -66,7 +66,13 @@ export function copyNotes() {
     duration,
     velocity,
   }));
-  notice.show(count("Copied", list.length));
+  notice.show(count(verb, list.length));
+}
+export function cutNotes() {
+  const blocked = notesBlocked("cut");
+  if (blocked) return notice.show(blocked);
+  copyNotes("Cut");
+  deleteNotes("Cut");
 }
 
 export function pasteNotesBlocked(): string | undefined {

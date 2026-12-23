@@ -106,7 +106,9 @@
 
   <section>
     <h3>Clip</h3>
-    {#if clip}
+    {#if selection.clips.length > 1}
+      <p class="hint">{selection.clips.length} clips selected.</p>
+    {:else if clip}
       <dl>
         <dt>Name</dt>
         <dd>{clip.name}</dd>

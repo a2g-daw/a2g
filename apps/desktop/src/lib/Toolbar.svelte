@@ -21,6 +21,7 @@
     {
       label: "Clipboard",
       items: [
+        { label: "Cut", icon: "cut", command: commands.cut },
         { label: "Copy", icon: "copy", command: commands.copy },
         { label: "Paste", icon: "paste", command: commands.paste },
         { label: "Delete", icon: "delete", command: commands.delete },
@@ -99,7 +100,7 @@
     cursor: default;
   }
   /* Where the labels stop fitting. */
-  @media (max-width: 940px) {
+  @media (max-width: 1000px) {
     button {
       padding: 0 6px;
     }

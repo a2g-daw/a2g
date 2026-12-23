@@ -125,8 +125,9 @@
     else if (e.shiftKey) return;
     else if (k === "a" && editingNotes()) run(commands.selectAll);
     else if (k === "c") run(commands.copy);
-    else if (!"edv".includes(k)) return;
+    else if (!"edvx".includes(k)) return;
     else if (e.repeat) e.preventDefault(); // holding a key adds one copy, not many
+    else if (k === "x") run(commands.cut);
     else if (k === "e") run(commands.split);
     else if (k === "d") run(commands.duplicate);
     else run(commands.paste);

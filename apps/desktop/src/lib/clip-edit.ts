@@ -1,11 +1,13 @@
-/* One-off clip edits: split, duplicate, copy, paste, create and delete.
+/* One-off clip edits: split, duplicate, cut, copy, paste, create and delete.
    Clips on a lane never overlap, so everything placed goes through fit().
+   Several clips keep their distances, in time and in tracks.
    Each "...Blocked" says why its command cannot run now, for the toolbar and for
    the message when the shortcut is used anyway. */
 
-import { BEATS_PER_BAR, Clip, clipboard, newClipId, notice, selection, TICKS_PER_BEAT, TOTAL_BEATS, transport } from "./state.svelte";
+import { BEATS_PER_BAR, Clip, clipboard, newClipId, notice, selection, TICKS_PER_BEAT, TOTAL_BEATS, tracks, transport } from "./state.svelte";
 import type { ClipInit, Note, Track } from "./state.svelte";
 import { history } from "./history.svelte";
+import { count } from "./note-drag.svelte";
 
 const TICK = 1 / TICKS_PER_BEAT;
 const NEW_CLIP_BEATS = 4 * BEATS_PER_BAR;
@@ -13,23 +15,37 @@ const NEW_CLIP_BEATS = 4 * BEATS_PER_BAR;
 export const end = (clip: { start: number; duration: number }) => clip.start + clip.duration;
 export const toTick = (beats: number) => Math.round(beats * TICKS_PER_BEAT) / TICKS_PER_BEAT;
 
-/** The free stretches of a lane, in order, ignoring the clip `except`. */
-function gaps(track: Track, except?: Clip): { from: number; to: number }[] {
-  const taken = track.clips.filter((c) => c !== except).sort((a, b) => a.start - b.start);
+/** The free stretches of a lane, in order, ignoring the clips in `except`. */
+function gaps(track: Track, except: Clip[] = []): { from: number; to: number }[] {
+  const taken = track.clips.filter((c) => !except.includes(c)).sort((a, b) => a.start - b.start);
   const froms = [0, ...taken.map(end)];
   const tos = [...taken.map((c) => c.start), TOTAL_BEATS];
   return froms.map((from, i) => ({ from, to: tos[i] }));
 }
 
-/** The start nearest to `wanted` where `duration` beats are free, or null. */
-export function fit(track: Track, duration: number, wanted: number, except?: Clip): number | null {
-  const starts = gaps(track, except)
-    .filter((g) => g.to - g.from >= duration - 1e-6)
-    .map((g) => Math.max(g.from, Math.min(g.to - duration, wanted)));
-  if (!starts.length) return null;
-  const off = (start: number) => Math.abs(start - wanted);
-  return starts.reduce((best, s) => (off(s) < off(best) ? s : best));
+/** A clip to be placed, `offset` beats after the point where its group goes. */
+export interface Item {
+  track: Track;
+  offset: number;
+  duration: number;
 }
+/** The point nearest to `wanted` where every item lands in free space, or null. */
+export function fit(items: Item[], wanted: number, except?: Clip[]): number | null {
+  const free = items
+    .map(({ track, offset, duration }) =>
+      gaps(track, except).map((g) => ({ from: g.from - offset, to: g.to - duration - offset })),
+    )
+    // What is free for each of two items is free for both where it overlaps.
+    .reduce((a, b) =>
+      a.flatMap((x) => b.map((y) => ({ from: Math.max(x.from, y.from), to: Math.min(x.to, y.to) }))).filter(roomy),
+    )
+    .filter(roomy)
+    .map((r) => Math.max(r.from, Math.min(r.to, wanted)));
+  if (!free.length) return null;
+  const off = (at: number) => Math.abs(at - wanted);
+  return free.reduce((best, at) => (off(at) < off(best) ? at : best));
+}
+const roomy = (r: { from: number; to: number }) => r.to >= r.from - 1e-6;
 
 /** Audio only plays on audio tracks, and notes only on the other two kinds. */
 export const accepts = (track: Track, clip: { notes?: unknown }) =>
@@ -47,22 +63,55 @@ export const contentsOf = ({ name, source, start, duration, offset, notes }: Cli
   notes,
 });
 
-function placeBlocked(track: Track, init: ClipInit): string | undefined {
-  if (!accepts(track, init)) return refusal(init);
-  if (fit(track, init.duration, 0) === null) return `No room on ${track.name} for ${init.name}`;
+/** Copies to be placed. A track is missing if it would be past the first or last. */
+type Copies = { track: Track | undefined; init: ClipInit }[];
+const itemsOf = (copies: Copies): Item[] =>
+  copies.map(({ track, init }) => ({ track: track!, offset: init.start, duration: init.duration }));
+
+/** Why one of these cannot be on its track, whatever else is there. */
+export function laneBlocked(track: Track | undefined, clip: { name: string; notes?: unknown }): string | undefined {
+  if (!track) return `No track there for ${clip.name}`;
+  if (!accepts(track, clip)) return refusal(clip);
 }
-/** Adds a copy of `init` near `wanted` and selects it. */
-function place(label: string, track: Track, init: ClipInit, wanted: number) {
-  const start = fit(track, init.duration, wanted);
-  if (start === null) return;
-  const clip = new Clip(newClipId(), { ...init, start });
-  history.run({ label }, () => (track.clips = [...track.clips, clip]));
-  selection.selectClip(track, clip);
+export const noRoom = (n: number) => `No room there for ${n} clips`;
+
+function placeBlocked(copies: Copies): string | undefined {
+  for (const { track, init } of copies) {
+    const why = laneBlocked(track, init);
+    if (why) return why;
+  }
+  if (fit(itemsOf(copies), 0) !== null) return;
+  const [{ track, init }] = copies;
+  return copies.length === 1 ? `No room on ${track!.name} for ${init.name}` : noRoom(copies.length);
 }
+/** Adds the copies as near to `wanted` as they fit, and selects them. */
+function place(verb: string, copies: Copies, wanted: number) {
+  const at = fit(itemsOf(copies), wanted);
+  if (at === null) return;
+  const added = copies.map(({ track, init }) => ({
+    track: track!,
+    clip: new Clip(newClipId(), { ...init, start: at + init.start }),
+  }));
+  history.run({ label: count(verb, added.length, "clip") }, () => {
+    for (const { track, clip } of added) track.clips = [...track.clips, clip];
+  });
+  selection.deselectClip();
+  for (const { track, clip } of added.reverse()) selection.addClip(track, clip); // the main one last
+}
+
+/** The selected clips' contents, with starts counted from the earliest one. */
+function selected() {
+  const list = selection.clips;
+  const from = Math.min(...list.map(({ clip }) => clip.start));
+  return list.map(({ track, clip }) => ({ track, init: { ...contentsOf(clip), start: clip.start - from } }));
+}
+/** For the commands that need clips to be selected. */
+export const clipsBlocked = (verb: string) => (selection.clip ? undefined : `Select a clip to ${verb}`);
 
 export function splitBlocked(): string | undefined {
   const { clip } = selection;
-  if (!clip) return "Select a clip to split";
+  if (!clip) return clipsBlocked("split");
+  if (selection.clips.length > 1) return "Select only one clip to split it";
   const at = toTick(transport.position) - clip.start;
   if (at < TICK || at > clip.duration - TICK) return "Move the playhead inside the selected clip to split it";
 }
@@ -99,36 +148,42 @@ export function splitClip() {
   selection.selectClip(track, later);
 }
 
-export function duplicateBlocked(): string | undefined {
-  const { clip, track } = selection;
-  return clip ? placeBlocked(track, contentsOf(clip)) : "Select a clip to duplicate";
-}
-export function duplicateClip() {
+export const duplicateBlocked = () => clipsBlocked("duplicate") ?? placeBlocked(selected());
+/** Repeats the selected clips straight after the last of them. */
+export function duplicateClips() {
   const blocked = duplicateBlocked();
-  const { clip, track } = selection;
-  if (blocked || !clip) return notice.show(blocked ?? "");
-  place("Duplicate clip", track, contentsOf(clip), end(clip));
+  if (blocked) return notice.show(blocked);
+  place("Duplicate", selected(), Math.max(...selection.clips.map(({ clip }) => end(clip))));
 }
 
-export const copyBlocked = () => (selection.clip ? undefined : "Select a clip to copy");
-export function copyClip() {
-  const { clip } = selection;
-  if (!clip) return notice.show(copyBlocked() ?? "");
-  clipboard.clip = contentsOf(clip); // note arrays never change in place
-  notice.show(`Copied ${clip.name}`);
+export function copyClips(verb = "Copied") {
+  const blocked = clipsBlocked("copy");
+  if (blocked) return notice.show(blocked);
+  const list = selected();
+  const lane = (track: Track) => tracks.indexOf(track) - tracks.indexOf(selection.track);
+  clipboard.clips = list.map(({ track, init }) => ({ ...init, lane: lane(track) })); // note arrays never change in place
+  notice.show(list.length === 1 ? `${verb} ${list[0].init.name}` : count(verb, list.length, "clip"));
 }
-export const pasteBlocked = () =>
-  clipboard.clip ? placeBlocked(selection.track, clipboard.clip) : "No clip copied yet";
-/** Pastes onto the selected track, at the playhead or the nearest gap to it. */
-export function pasteClip() {
+export function cutClips() {
+  const blocked = clipsBlocked("cut");
+  if (blocked) return notice.show(blocked);
+  copyClips("Cut");
+  deleteClips("Cut");
+}
+
+/** The main clip goes on the selected track, and the others as far from it as they were. */
+const pasted = (): Copies =>
+  clipboard.clips.map(({ lane, ...init }) => ({ track: tracks[tracks.indexOf(selection.track) + lane], init }));
+export const pasteBlocked = () => (clipboard.clips.length ? placeBlocked(pasted()) : "No clip copied yet");
+/** Pastes with the earliest clip at the playhead, or as near to it as they all fit. */
+export function pasteClips() {
   const blocked = pasteBlocked();
-  if (blocked || !clipboard.clip) return notice.show(blocked ?? "");
-  place("Paste clip", selection.track, clipboard.clip, toTick(transport.position));
+  if (blocked) return notice.show(blocked);
+  place("Paste", pasted(), toTick(transport.position));
 }
 
-export const deleteBlocked = () => (selection.clip ? undefined : "Select a clip to delete");
-export function deleteClip() {
-  history.run({ label: "Delete clip" }, () => selection.removeClip());
+export function deleteClips(verb = "Delete") {
+  history.run({ label: count(verb, selection.clips.length, "clip") }, () => selection.removeClips());
 }
 
 /** Creates an empty clip in the gap at `beat`: four bars from the start of

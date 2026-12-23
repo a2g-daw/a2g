@@ -145,6 +145,23 @@ await sleep(2000);
   await sleep(300);
   await shot(`${out}-1280-ruler.png`);
 }
+// Several clips selected, on four tracks.
+await send("Emulation.setDeviceMetricsOverride", {
+  width: 1680,
+  height: 1000,
+  deviceScaleFactor: 1,
+  mobile: false,
+});
+await send("Page.navigate", { url: appUrl });
+await sleep(2000);
+await clickOn(CLIP("bass", 1));
+for (const clip of [CLIP("vocal", 1), CLIP("guitar", 1), CLIP("piano", 2)]) {
+  const b = await box(clip);
+  await mouse("mousePressed", b.x, b.y, { modifiers: 8 });
+  await mouse("mouseReleased", b.x, b.y, { modifiers: 8 });
+}
+await sleep(80);
+await shot(`${out}-selection.png`);
 // The toolbar with every command available: notes selected and copied, one edit done and one undone.
 await send("Emulation.setDeviceMetricsOverride", {
   width: 1680,

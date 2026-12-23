@@ -52,8 +52,8 @@ A2G is designed around the opposite choices.
 
 | Area | State |
 | --- | --- |
-| **Arrangement**: tracks, clips, snap, loop, markers, zoom | Works |
-| **Piano roll**: notes, velocity, quantize, copy and paste | Works |
+| **Arrangement**: tracks, moving and editing several clips at once, snap, loop, markers, zoom | Works |
+| **Piano roll**: notes, velocity, quantize, cut, copy and paste | Works |
 | **Mixer**: volume, pan, mute, solo, Stereo Out | Works on the preview sound; the meters are estimates |
 | **Undo and redo**, keyboard shortcuts | Works |
 | **`.a2g` files**: save, open, upgrade from older versions | Works, through browser downloads |

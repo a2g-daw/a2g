@@ -1,23 +1,24 @@
 /* The commands of the toolbar, which the keyboard shares. The editing ones act on
-   what the user is working on: notes in the piano roll, or else the clip. */
+   what the user is working on: notes in the piano roll, or else the selected clips. */
 
 import {
-  copyBlocked,
-  copyClip,
-  deleteBlocked,
-  deleteClip,
+  clipsBlocked,
+  copyClips,
+  cutClips,
+  deleteClips,
   duplicateBlocked,
-  duplicateClip,
+  duplicateClips,
   pasteBlocked,
-  pasteClip,
+  pasteClips,
   splitBlocked,
   splitClip,
 } from "./clip-edit";
 import { shortcut } from "./format";
 import { history } from "./history.svelte";
-import { deleteNotes } from "./note-drag.svelte";
+import { count, deleteNotes } from "./note-drag.svelte";
 import {
   copyNotes,
+  cutNotes,
   duplicateNotes,
   notesBlocked,
   pasteNotes,
@@ -28,7 +29,7 @@ import {
   selectAllNotes,
 } from "./note-edit";
 import { project } from "./project.svelte";
-import { GRIDS, selection, view } from "./state.svelte";
+import { clipboard, GRIDS, selection, view } from "./state.svelte";
 
 export interface Command {
   /** What it would do now, such as "Duplicate notes". */
@@ -42,8 +43,11 @@ export interface Command {
 
 /** True while the piano roll shows a track that can hold notes. */
 export const editingNotes = () => view.bottomTab === "pianoroll" && selection.track.kind !== "audio";
-/** Working in the piano roll, commands never fall through to the clip. */
+/** Working in the piano roll, commands never fall through to the clips. */
 const onNotes = () => editingNotes() && selection.scope === "notes";
+/** "Copy notes", "Copy clip" or "Copy 3 clips". */
+const named = (verb: string) => () =>
+  onNotes() ? `${verb} notes` : count(verb, Math.max(1, selection.clips.length), "clip");
 const inRoll = (blocked: () => string | undefined) => () =>
   editingNotes() ? blocked() : "Open a MIDI or instrument track in the Piano Roll first";
 const gridName = () => GRIDS.find((g) => g.beats === view.grid)?.label ?? "the grid";
@@ -69,23 +73,29 @@ export const commands = {
     blocked: () => (history.redoLabel ? undefined : "Nothing to redo"),
     run: () => history.redo(),
   },
+  cut: {
+    name: named("Cut"),
+    keys: shortcut("X"),
+    blocked: () => (onNotes() ? notesBlocked("cut") : clipsBlocked("cut")),
+    run: () => (onNotes() ? cutNotes() : cutClips()),
+  },
   copy: {
-    name: () => (onNotes() ? "Copy notes" : "Copy clip"),
+    name: named("Copy"),
     keys: shortcut("C"),
-    blocked: () => (onNotes() ? notesBlocked("copy") : copyBlocked()),
-    run: () => (onNotes() ? copyNotes() : copyClip()),
+    blocked: () => (onNotes() ? notesBlocked("copy") : clipsBlocked("copy")),
+    run: () => (onNotes() ? copyNotes() : copyClips()),
   },
   paste: {
-    name: () => (onNotes() ? "Paste notes at the playhead" : "Paste clip at the playhead"),
+    name: () => (onNotes() ? "Paste notes" : count("Paste", Math.max(1, clipboard.clips.length), "clip")) + " at the playhead",
     keys: shortcut("V"),
     blocked: () => (onNotes() ? pasteNotesBlocked() : pasteBlocked()),
-    run: () => (onNotes() ? pasteNotes() : pasteClip()),
+    run: () => (onNotes() ? pasteNotes() : pasteClips()),
   },
   delete: {
-    name: () => (onNotes() ? "Delete notes" : "Delete clip"),
+    name: named("Delete"),
     keys: "Del",
-    blocked: () => (onNotes() ? notesBlocked("delete") : deleteBlocked()),
-    run: () => (onNotes() ? deleteNotes() : deleteClip()),
+    blocked: () => (onNotes() ? notesBlocked("delete") : clipsBlocked("delete")),
+    run: () => (onNotes() ? deleteNotes() : deleteClips()),
   },
   split: {
     name: () => "Split clip at the playhead",
@@ -94,10 +104,10 @@ export const commands = {
     run: splitClip,
   },
   duplicate: {
-    name: () => (onNotes() ? "Duplicate notes" : "Duplicate clip"),
+    name: named("Duplicate"),
     keys: shortcut("D"),
     blocked: () => (onNotes() ? notesBlocked("duplicate") : duplicateBlocked()),
-    run: () => (onNotes() ? duplicateNotes() : duplicateClip()),
+    run: () => (onNotes() ? duplicateNotes() : duplicateClips()),
   },
   selectAll: {
     name: () => "Select all notes in the clip",

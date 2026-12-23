@@ -23,10 +23,11 @@
     "keys": [
       { "press": ["Mod+Z"], "does": "Undo" },
       { "press": ["Mod+Shift+Z", "Ctrl+Y"], "does": "Redo" },
-      { "press": ["Mod+C"], "does": "Copy the selected clip or notes" },
+      { "press": ["Mod+X"], "does": "Cut the selected clips or notes" },
+      { "press": ["Mod+C"], "does": "Copy the selected clips or notes" },
       { "press": ["Mod+V"], "does": "Paste at the playhead" },
-      { "press": ["Mod+D"], "does": "Duplicate the selected clip or notes" },
-      { "press": ["Delete", "Backspace"], "does": "Delete the selected clip or notes" },
+      { "press": ["Mod+D"], "does": "Duplicate the selected clips or notes" },
+      { "press": ["Delete", "Backspace"], "does": "Delete the selected clips or notes" },
       { "press": ["Mod+E"], "does": "Split the selected clip at the playhead" },
       { "press": ["Escape"], "does": "Cancel a drag, or deselect all notes" }
     ]

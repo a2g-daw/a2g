@@ -6,9 +6,10 @@
 
   let { track, clip, ppb }: { track: Track; clip: Clip; ppb: number } = $props();
 
-  const selected = $derived(selection.clipId === clip.id);
+  const selected = $derived(selection.hasClip(clip));
 
-  const dragging = $derived(clipDrag.clip === clip);
+  const held = $derived(clipDrag.clip === clip);
+  const dragging = $derived(held || (selected && clipDrag.clip !== null)); // the others move along
   const readout = $derived.by(() => {
     if (clipDrag.blocked) return clipDrag.blocked;
     if (clipDrag.grip === "move") return formatPosition(clip.start);
@@ -20,11 +21,17 @@
   // on, because this element goes away when the clip changes lanes.
   function down(e: PointerEvent & { currentTarget: HTMLElement }) {
     if (e.button !== 0) return;
-    selection.selectClip(track, clip);
     const lane = e.currentTarget.parentElement!.getBoundingClientRect();
     const grip = ((e.target as HTMLElement).dataset.grip ?? "move") as Grip;
     const beat = (e.clientX - lane.left) / ppb;
-    clipDrag.press(track, clip, grip, { x: e.clientX, y: e.clientY, beat });
+    clipDrag.press(track, clip, grip, { x: e.clientX, y: e.clientY, beat }, e.shiftKey);
+  }
+  /** Enter on a focused clip. Mouse clicks are clipDrag's, which knows a click from a drag. */
+  function click(e: MouseEvent) {
+    if (e.detail > 0) return;
+    if (!e.shiftKey) selection.selectClip(track, clip);
+    else if (selected) selection.dropClip(clip);
+    else selection.addClip(track, clip);
   }
 
   /** Mirrored waveform outline, one unit per beat and one unit high. */
@@ -57,7 +64,7 @@
   aria-pressed={selected}
   aria-label="{clip.name}, {track.name}"
   style="--clip:{track.color}; left:{clip.start * ppb}px; width:{clip.duration * ppb - 1}px"
-  onclick={() => selection.selectClip(track, clip)}
+  onclick={click}
   ondblclick={() => clip.notes && (view.bottomTab = view.editor = "pianoroll")}
   onpointerdown={down}
 >
@@ -75,7 +82,7 @@
   <span class="grip start" data-grip="start"></span>
   <span class="grip end" data-grip="end"></span>
 </button>
-{#if dragging}
+{#if held}
   <div class={["readout", { flip: clipDrag.pointer.x > window.innerWidth - 220 }]}
     style="left:{clipDrag.pointer.beat * ppb}px"
   >{readout}</div>

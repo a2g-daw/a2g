@@ -34,7 +34,7 @@ export const tidy = (v: number) => Math.round(v * 1e6) / 1e6;
 const pitchAt = (p: Point) => HIGH - Math.floor(p.row);
 export const clipAt = (beat: number) =>
   selection.track.clips.find((c) => c.notes && beat >= c.start && beat < c.start + c.duration);
-export const count = (verb: string, n: number) => `${verb} ${n === 1 ? "note" : `${n} notes`}`;
+export const count = (verb: string, n: number, what = "note") => `${verb} ${n === 1 ? what : `${n} ${what}s`}`;
 
 /** Every selected note that is visible in the piano roll, or with `all`, every
     note of that clip. */
@@ -226,11 +226,11 @@ export function addNote(at: Point) {
   selection.selectNotes([note.id], clip);
 }
 
-export function deleteNotes() {
+export function deleteNotes(verb = "Delete") {
   const list = targets();
   if (!list.length) return;
   const gone = new Set(list.map((t) => t.note.id));
-  history.run({ label: count("Delete", list.length) }, () => {
+  history.run({ label: count(verb, list.length) }, () => {
     for (const clip of new Set(list.map((t) => t.clip))) {
       clip.notes = clip.notes!.filter((n) => !gone.has(n.id));
     }
