@@ -7,10 +7,18 @@
 import schema from "../../../../packages/project-format/schema/project.schema.json";
 import { schemaError } from "./json-schema";
 import { PALETTE } from "./palette";
-import { BEATS_PER_BAR, Clip, timeline, TOTAL_BEATS, Track, tracks, transport } from "./state.svelte";
+import { BEATS_PER_BAR, Clip, master, timeline, TOTAL_BEATS, Track, tracks, transport } from "./state.svelte";
 import type { Marker, TrackKind } from "./state.svelte";
 
 export const FORMAT_VERSION = schema.$id.split("/").at(-1)!;
+/** The schema's defaults, for files that leave these out. */
+const TRACK = schema.$defs.track.properties;
+const MASTER = schema.properties.master.properties;
+export const DEFAULT_MASTER = {
+  volume: MASTER.volume.default,
+  pan: MASTER.pan.default,
+  muted: MASTER.muted.default,
+};
 export const DEFAULT_SAMPLE_RATE = 44100;
 const ROUNDING = 1e-6; // beats that two edges may differ by and still meet
 
@@ -28,6 +36,7 @@ interface ProjectFile {
   format: "a2g";
   loop?: { duration: number; enabled: boolean; start: number };
   markers?: { number: number; position: number }[];
+  master?: Partial<typeof DEFAULT_MASTER>;
   meta?: Meta;
   musical: {
     sampleRate?: number;
@@ -35,6 +44,7 @@ interface ProjectFile {
     timeSignature: { denominator: number; numerator: number };
   };
   tracks: {
+    armed?: boolean;
     clips: {
       duration: number;
       id: string;
@@ -45,10 +55,13 @@ interface ProjectFile {
       start: number;
     }[];
     color?: string;
+    height?: number;
     id: string;
     kind: TrackKind;
+    muted?: boolean;
     name: string;
     pan?: number;
+    solo?: boolean;
     volume?: number;
   }[];
   version: string;
@@ -56,6 +69,7 @@ interface ProjectFile {
 
 export interface LoadedProject {
   tracks: Track[];
+  master: typeof DEFAULT_MASTER;
   markers: Marker[];
   loop: { start: number; end: number; enabled: boolean } | null;
   tempo: number;
@@ -95,6 +109,7 @@ export function serializeProject(meta: Meta, sampleRate: number): string {
     markers: timeline.markers
       .map(({ number, beat }) => ({ number, position: beat }))
       .sort((a, b) => a.position - b.position || a.number - b.number),
+    master: { volume: master.volume, pan: master.pan, muted: master.muted },
     tracks: tracks.map((t) => ({
       id: t.id,
       name: t.name,
@@ -102,6 +117,10 @@ export function serializeProject(meta: Meta, sampleRate: number): string {
       color: t.color,
       volume: t.volume,
       pan: t.pan,
+      muted: t.muted,
+      solo: t.solo,
+      armed: t.armed,
+      height: t.height,
       clips: [...t.clips]
         .sort((a, b) => a.start - b.start || byId(a, b))
         .map((c) => ({
@@ -192,19 +211,25 @@ export function parseProject(text: string): LoadedProject {
 
   const { loop, markers = [], meta = {}, musical } = file;
   return {
-    tracks: file.tracks.map(({ clips, color, volume = 1, pan = 0, ...track }, i) => {
-      const init = { ...track, color: color ?? PALETTE[i % PALETTE.length], volume, pan };
-      return new Track(
-        init,
+    tracks: file.tracks.map(({ clips, id, name, kind, color, volume = 1, pan = 0, ...saved }, i) => {
+      const track = new Track(
+        { id, name, kind, color: color ?? PALETTE[i % PALETTE.length], volume, pan },
         clips.map(({ id, name = "", start, duration, offset, source, notes = [] }) => {
           const content =
-            track.kind === "audio"
+            kind === "audio"
               ? { source, offset }
               : { notes: notes.map((n) => ({ ...n, velocity: n.velocity ?? 100 })) };
           return new Clip(id, { name, start, duration, ...content });
         }),
       );
+      return Object.assign(track, {
+        height: saved.height ?? TRACK.height.default,
+        muted: saved.muted ?? TRACK.muted.default,
+        solo: saved.solo ?? TRACK.solo.default,
+        armed: saved.armed ?? TRACK.armed.default,
+      });
     }),
+    master: { ...DEFAULT_MASTER, ...file.master },
     markers: markers.map(({ number, position }) => ({ number, beat: position })),
     loop: loop ? { start: loop.start, end: loop.start + loop.duration, enabled: loop.enabled } : null,
     tempo: musical.tempo,

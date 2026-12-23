@@ -13,12 +13,28 @@ The `.a2g` project format — the heart of A2G.
 
 | Version | Change |
 | --- | --- |
+| 0.3.0 | Adds the optional `height`, `muted`, `solo` and `armed` on tracks, and `master`. Older files are still valid. |
 | 0.2.0 | Adds the optional `markers` and `loop`. Every 0.1.0 file is still valid. |
 | 0.1.0 | First version. |
 
 New optional fields bump the minor version. A reader accepts files up to its
 own version and refuses newer ones, because it would drop what it does not know.
 The current version is the last part of the schema's `$id`.
+
+## Mixer and track state
+
+A project is saved the way it was left, so these are part of the file. All are
+optional to read and always written.
+
+| Field | Meaning | If absent |
+| --- | --- | --- |
+| `tracks[].height` | Lane height in pixels, 40 to 240 | 72 |
+| `tracks[].muted` | Mute | `false` |
+| `tracks[].solo` | Solo | `false` |
+| `tracks[].armed` | Record arm | `false` |
+| `master.volume` | Stereo Out level, linear gain, 0 to 2 | 0.7 (about -3 dB) |
+| `master.pan` | Stereo Out pan, -1 to 1 | 0 |
+| `master.muted` | Stereo Out mute | `false` |
 
 ## Formatting
 
@@ -33,8 +49,8 @@ The same project always gives the same bytes:
 
 ## What is not in the file
 
-- **View state**, such as track heights, zoom and scroll: looking at a project
-  must not change it.
+- **Where the user is looking**, such as zoom, scroll and selection: looking at a
+  project must not change it. Track heights are a deliberate exception.
 - **Anything derived**, such as waveform peaks. An audio clip stores only the
   path of its `source`.
 

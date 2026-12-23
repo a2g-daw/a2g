@@ -2,11 +2,10 @@
 
 import { history } from "./history.svelte";
 import { PALETTE } from "./palette";
-import { DEFAULT_SAMPLE_RATE, FileError, parseProject, serializeProject } from "./project-file";
+import { DEFAULT_MASTER, DEFAULT_SAMPLE_RATE, FileError, parseProject, serializeProject } from "./project-file";
 import type { LoadedProject, Meta } from "./project-file";
 import {
   DEFAULT_TEMPO,
-  MASTER_VOLUME,
   master,
   newTrackId,
   notice,
@@ -77,12 +76,7 @@ class Project {
     if (history.busy) return;
     download(this.fileName, this.#text);
     this.#saved = this.#text;
-    // The format has no place for these yet, so do not let them vanish quietly.
-    const extra =
-      tracks.some((t) => t.muted || t.solo || t.armed) ||
-      master.muted || master.pan !== 0 || master.volume !== MASTER_VOLUME;
-    if (extra) notice.show(`Saved ${this.fileName}, without mute, solo, arm and Stereo Out settings`, ERROR_MS);
-    else notice.show(`Saved ${this.fileName}`);
+    notice.show(`Saved ${this.fileName}`);
   }
 
   async open() {
@@ -105,7 +99,15 @@ class Project {
   async new() {
     if (this.question || !(await this.#mayReplace())) return;
     this.#replace(
-      { tracks: [], markers: [], loop: null, tempo: DEFAULT_TEMPO, sampleRate: DEFAULT_SAMPLE_RATE, meta: NEW_META },
+      {
+        tracks: [],
+        master: DEFAULT_MASTER,
+        markers: [],
+        loop: null,
+        tempo: DEFAULT_TEMPO,
+        sampleRate: DEFAULT_SAMPLE_RATE,
+        meta: NEW_META,
+      },
       UNTITLED,
     );
   }
@@ -123,7 +125,7 @@ class Project {
     history.clear();
     reserveIds(next.tracks.flatMap((t) => [t.id, ...t.clips.map((c) => c.id)]));
     tracks.splice(0, tracks.length, ...(next.tracks.length ? next.tracks : [firstTrack()]));
-    Object.assign(master, { volume: MASTER_VOLUME, pan: 0, muted: false });
+    Object.assign(master, next.master);
     timeline.markers = next.markers;
     Object.assign(transport, { playing: false, recording: false, position: 0, tempo: next.tempo });
     transport.region = next.loop && { start: next.loop.start, end: next.loop.end };

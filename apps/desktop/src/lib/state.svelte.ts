@@ -176,8 +176,7 @@ export const tracks = $state<Track[]>([
   ),
 ]);
 
-export const MASTER_VOLUME = 0.7;
-export const master = new Channel("master", "Stereo Out", "#d4d6da", MASTER_VOLUME);
+export const master = new Channel("master", "Stereo Out", "#d4d6da", 0.7);
 
 /** False when the track is muted, or silenced by another track's solo. */
 export function isAudible(track: Track): boolean {

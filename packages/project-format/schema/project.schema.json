@@ -99,6 +99,11 @@
     "track": {
       "additionalProperties": false,
       "properties": {
+        "armed": {
+          "default": false,
+          "description": "Whether the track is armed for recording.",
+          "type": "boolean"
+        },
         "clips": {
           "items": {
             "$ref": "#/$defs/clip"
@@ -108,6 +113,13 @@
         "color": {
           "pattern": "^#[0-9a-fA-F]{6}$",
           "type": "string"
+        },
+        "height": {
+          "default": 72,
+          "description": "Height of the track's lane in the arrangement, in pixels.",
+          "maximum": 240,
+          "minimum": 40,
+          "type": "integer"
         },
         "id": {
           "minLength": 1,
@@ -121,6 +133,10 @@
           ],
           "type": "string"
         },
+        "muted": {
+          "default": false,
+          "type": "boolean"
+        },
         "name": {
           "type": "string"
         },
@@ -128,6 +144,11 @@
           "maximum": 1,
           "minimum": -1,
           "type": "number"
+        },
+        "solo": {
+          "default": false,
+          "description": "While any track is soloed, only soloed tracks are heard. Mute still wins.",
+          "type": "boolean"
         },
         "volume": {
           "maximum": 2,
@@ -145,7 +166,7 @@
       "type": "object"
     }
   },
-  "$id": "https://a2g.dev/schema/project/0.2.0",
+  "$id": "https://a2g.dev/schema/project/0.3.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "An A2G project file (.a2g). Plain JSON, deterministic formatting: stable key order, one element per block, so Git diffs stay readable.",
@@ -184,6 +205,30 @@
         "$ref": "#/$defs/marker"
       },
       "type": "array"
+    },
+    "master": {
+      "additionalProperties": false,
+      "description": "The Stereo Out channel, which every track plays into.",
+      "properties": {
+        "muted": {
+          "default": false,
+          "type": "boolean"
+        },
+        "pan": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "type": "number"
+        },
+        "volume": {
+          "default": 0.7,
+          "description": "Linear gain, as for a track. The default is about -3 dB.",
+          "maximum": 2,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "meta": {
       "additionalProperties": false,
