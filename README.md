@@ -209,9 +209,7 @@ already works without an API, and how to take part in the design.
 
 A2G is free and open source. Donations will help to pay for its development.
 
-<!-- PLACEHOLDER: replace DONATION_LINK_PLACEHOLDER with the Stripe donation link,
-     here and in .github/FUNDING.yml, and remove "not open yet". -->
-**[Donate](DONATION_LINK_PLACEHOLDER)** (not open yet: the link is a placeholder)
+**[Donate via Stripe](https://buy.stripe.com/eVq28se1D61i8MBcT60Ba03)** — any amount is appreciated.
 
 ## License
 
