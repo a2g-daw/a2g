@@ -287,11 +287,14 @@ export const GRIDS = [
     roll's step in beats; `ppb` (pixels per beat) and `rowH`
     (pixels per semitone) are its zoom, kept here so they outlive the tab.
     `zoom` (1 fits the project), `left` (beats) and `top` (pixels) are the
-    arrangement's zoom and scroll. `editor` is where the user last worked, which
+    arrangement's zoom and scroll; `rollLeft` (beats) and `rollTop` (the pitch at
+    the top edge) are the piano roll's scroll, once it has been open. `bottomH` is
+    the lower panel's height, before it is limited to the window. `editor` is where the user last worked, which
     decides what the zoom keys act on. `onRuler` is true while the pointer is
     over a ruler. */
 export const view = $state<{
   bottomTab: "mixer" | "pianoroll";
+  bottomH: number;
   snap: boolean;
   snapGrid: number;
   grid: number;
@@ -300,10 +303,13 @@ export const view = $state<{
   zoom: number;
   left: number;
   top: number;
+  rollLeft: number | undefined;
+  rollTop: number | undefined;
   editor: "arrangement" | "pianoroll";
   onRuler: boolean;
 }>({
   bottomTab: "mixer",
+  bottomH: 324,
   snap: true,
   snapGrid: 1,
   grid: 0.25,
@@ -312,9 +318,17 @@ export const view = $state<{
   zoom: 1,
   left: 0,
   top: 0,
+  rollLeft: undefined,
+  rollTop: undefined,
   editor: "arrangement",
   onRuler: false,
 });
+
+/** Where an opened file wants the piano roll scrolled to. Used once. */
+class RollPlace {
+  next = $state.raw<{ readonly left: number; readonly topPitch: number; used: boolean } | null>(null);
+}
+export const rollPlace = new RollPlace();
 
 const CLICK_S = 0.1; // how long a metronome click shows
 

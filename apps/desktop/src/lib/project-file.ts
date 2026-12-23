@@ -9,6 +9,7 @@ import { schemaError } from "./json-schema";
 import { PALETTE } from "./palette";
 import { BEATS_PER_BAR, Clip, master, timeline, TOTAL_BEATS, Track, tracks, transport } from "./state.svelte";
 import type { Marker, TrackKind } from "./state.svelte";
+import type { ViewFile } from "./view-store";
 
 export const FORMAT_VERSION = schema.$id.split("/").at(-1)!;
 /** The schema's defaults, for files that leave these out. */
@@ -67,6 +68,7 @@ interface ProjectFile {
     volume?: number;
   }[];
   version: string;
+  view?: ViewFile;
 }
 
 export interface LoadedProject {
@@ -75,6 +77,7 @@ export interface LoadedProject {
   markers: Marker[];
   loop: { start: number; end: number; enabled: boolean } | null;
   metronome: boolean;
+  view: ViewFile;
   tempo: number;
   sampleRate: number;
   meta: Meta;
@@ -93,9 +96,9 @@ function normalize(value: unknown): unknown {
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
 
-/** The open project as the text of an `.a2g` file. The same project always
-    gives the same text. */
-export function serializeProject(meta: Meta, sampleRate: number): string {
+/** The open project as the text of an `.a2g` file. The same project and view
+    always give the same text. */
+export function serializeProject(meta: Meta, sampleRate: number, view?: ViewFile): string {
   const { region, looping, metronome, tempo } = transport;
   const file: ProjectFile = {
     format: "a2g",
@@ -113,6 +116,7 @@ export function serializeProject(meta: Meta, sampleRate: number): string {
       .map(({ number, beat }) => ({ number, position: beat }))
       .sort((a, b) => a.position - b.position || a.number - b.number),
     metronome: { enabled: metronome },
+    view,
     master: { volume: master.volume, pan: master.pan, muted: master.muted },
     tracks: tracks.map((t) => ({
       id: t.id,
@@ -237,6 +241,7 @@ export function parseProject(text: string): LoadedProject {
     markers: markers.map(({ number, position }) => ({ number, beat: position })),
     loop: loop ? { start: loop.start, end: loop.start + loop.duration, enabled: loop.enabled } : null,
     metronome: file.metronome?.enabled ?? DEFAULT_METRONOME,
+    view: file.view ?? {},
     tempo: musical.tempo,
     sampleRate: musical.sampleRate ?? DEFAULT_SAMPLE_RATE,
     meta,

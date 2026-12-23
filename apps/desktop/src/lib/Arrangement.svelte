@@ -54,33 +54,35 @@
     view.zoom = Math.min(MAX_ZOOM, Math.max(1, zoom * factor));
     await tick();
     scroller.scrollLeft = beat * ppb - anchor;
-    rememberScroll();
+    rememberScroll(true);
     follow();
   }
   /** Makes the whole song visible. */
   export const fitProject = () => zoomBy(0, 0);
-  /** The same, from the first track, for a project that was just opened. */
-  export function showProject() {
-    scroller.scrollTop = 0;
-    fitProject();
-  }
 
-  function rememberScroll() {
-    if (!restored) return;
-    view.left = scroller.scrollLeft / ppb;
-    view.top = scroller.scrollTop;
+  /* The scroll in pixels as last seen. `view` only follows when that changes, so
+     what a file says survives rounding, and a window too small to show it. */
+  let seen = { left: 0, top: 0 };
+  /** `zoomed` means the same pixels are now another place. */
+  function rememberScroll(zoomed = false) {
+    // Some browsers scroll a little past the start and spring back.
+    const left = Math.max(0, scroller.scrollLeft);
+    const top = Math.max(0, scroller.scrollTop);
+    if (zoomed || left !== seen.left) view.left = left / ppb;
+    if (top !== seen.top) view.top = top;
+    seen = { left, top };
   }
-  // Puts the scroll back after a reload, as soon as the width is known.
-  let restored = false;
-  $effect(() => {
-    if (viewW && !restored) untrack(restoreScroll);
-  });
-  async function restoreScroll() {
+  /** Scrolls to where `view` says, for a project that was just opened. */
+  export async function restoreScroll() {
     await tick(); // the timeline takes its width from the same change
     scroller.scrollLeft = view.left * ppb;
     scroller.scrollTop = view.top;
-    restored = true;
+    seen = { left: scroller.scrollLeft, top: scroller.scrollTop };
   }
+  // The scale depends on the width, so resizing keeps the first visible beat.
+  $effect(() => {
+    if (viewW) untrack(restoreScroll);
+  });
   function wheel(e: WheelEvent) {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
@@ -262,7 +264,7 @@
     bind:this={scroller}
     bind:clientWidth={viewW}
     onwheel={wheel}
-    onscroll={rememberScroll}
+    onscroll={() => rememberScroll()}
   >
     <div
       class="inner"

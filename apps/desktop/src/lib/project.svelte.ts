@@ -23,6 +23,7 @@ import {
   tracks,
   transport,
 } from "./state.svelte";
+import { applyView, storedView, takeView } from "./view-store";
 
 const UNTITLED = "untitled.a2g";
 const NEW_META: Meta = { createdWith: "A2G" };
@@ -67,21 +68,24 @@ class Project {
   loads = $state(0);
   /** Set while the user is asked what to do with unsaved edits. */
   question = $state.raw<{ answer: (a: Answer) => void } | null>(null);
+  /** True for a project that came from a file, which has its own view. */
+  opened = $state(false);
   #meta = $state.raw(NEW_META);
+  /** The project without its view, because looking around is not an edit. */
   #text = $derived(serializeProject(this.#meta, this.sampleRate));
   #saved = $state.raw("");
 
   constructor() {
     this.#saved = this.#text;
   }
-  /** True when saving now would give a different file. */
+  /** True when there is something to save, other than the view. */
   get dirty() {
     return this.#text !== this.#saved;
   }
 
   save() {
     if (history.busy) return;
-    download(this.fileName, this.#text);
+    download(this.fileName, serializeProject(this.#meta, this.sampleRate, takeView()));
     this.#saved = this.#text;
     notice.show(`Saved ${this.fileName}`);
   }
@@ -99,7 +103,7 @@ class Project {
       return notice.show(`Cannot open ${file.name}: ${reason}`, ERROR_MS);
     }
     if (!(await this.#mayReplace())) return;
-    this.#replace(loaded, `${file.name.replace(/\.[^.]*$/, "")}.a2g`);
+    this.#replace(loaded, `${file.name.replace(/\.[^.]*$/, "")}.a2g`, true);
     notice.show(`Opened ${file.name}`);
   }
 
@@ -112,11 +116,13 @@ class Project {
         markers: [],
         loop: null,
         metronome: DEFAULT_METRONOME,
+        view: storedView(),
         tempo: DEFAULT_TEMPO,
         sampleRate: DEFAULT_SAMPLE_RATE,
         meta: NEW_META,
       },
       UNTITLED,
+      false,
     );
   }
 
@@ -129,7 +135,7 @@ class Project {
     return answer !== "cancel";
   }
 
-  #replace(next: LoadedProject, fileName: string) {
+  #replace(next: LoadedProject, fileName: string, opened: boolean) {
     history.clear();
     reserveIds(next.tracks.flatMap((t) => [t.id, ...t.clips.map((c) => c.id)]));
     tracks.splice(0, tracks.length, ...(next.tracks.length ? next.tracks : [firstTrack()]));
@@ -139,8 +145,14 @@ class Project {
     transport.region = next.loop && { start: next.loop.start, end: next.loop.end };
     transport.looping = next.loop?.enabled ?? false;
     transport.metronome = next.metronome;
-    selection.selectTrack(tracks[0].id);
+    this.opened = opened; // before the view changes, or it would be stored
+    applyView(next.view);
+    const { selected } = next.view;
+    const track = tracks.find((t) => t.id === selected?.track) ?? tracks[0];
+    const clip = track.clips.find((c) => c.id === selected?.clip);
+    selection.selectTrack(track.id);
     selection.deselectClip();
+    if (clip) selection.selectClip(track, clip);
     this.#meta = next.meta;
     this.sampleRate = next.sampleRate;
     this.fileName = fileName;

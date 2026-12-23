@@ -166,7 +166,7 @@
       "type": "object"
     }
   },
-  "$id": "https://a2g.dev/schema/project/0.4.0",
+  "$id": "https://a2g.dev/schema/project/0.5.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "An A2G project file (.a2g). Plain JSON, deterministic formatting: stable key order, one element per block, so Git diffs stay readable.",
@@ -315,6 +315,133 @@
       "description": "Schema version this file conforms to.",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "type": "string"
+    },
+    "view": {
+      "additionalProperties": false,
+      "description": "How the project looked when it was saved. Changing it is not an edit. An app limits sizes to what its window can show.",
+      "properties": {
+        "arrangement": {
+          "additionalProperties": false,
+          "properties": {
+            "grid": {
+              "default": 1,
+              "description": "Snap grid step in beats.",
+              "enum": [
+                0.125,
+                0.25,
+                0.5,
+                1
+              ],
+              "type": "number"
+            },
+            "scrollLeft": {
+              "default": 0,
+              "description": "First visible beat.",
+              "minimum": 0,
+              "type": "number"
+            },
+            "scrollTop": {
+              "default": 0,
+              "description": "Vertical scroll in pixels.",
+              "minimum": 0,
+              "type": "number"
+            },
+            "snap": {
+              "default": true,
+              "description": "Whether clips and the loop snap to the grid.",
+              "type": "boolean"
+            },
+            "zoom": {
+              "default": 1,
+              "description": "1 fits the whole timeline to the window.",
+              "exclusiveMinimum": 0,
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "lowerZone": {
+          "additionalProperties": false,
+          "description": "The panel below the arrangement.",
+          "properties": {
+            "height": {
+              "default": 324,
+              "description": "Height in pixels.",
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            "tab": {
+              "default": "mixer",
+              "description": "The open tab.",
+              "enum": [
+                "mixer",
+                "pianoRoll"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "pianoRoll": {
+          "additionalProperties": false,
+          "properties": {
+            "grid": {
+              "default": 0.25,
+              "description": "Grid step in beats.",
+              "enum": [
+                0.125,
+                0.25,
+                0.5,
+                1
+              ],
+              "type": "number"
+            },
+            "pixelsPerBeat": {
+              "default": 40,
+              "description": "Time zoom.",
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "rowHeight": {
+              "default": 14,
+              "description": "Pitch zoom: pixels per semitone.",
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "scrollLeft": {
+              "description": "First visible beat. Without this and topPitch, the open clip is brought into view.",
+              "minimum": 0,
+              "type": "number"
+            },
+            "topPitch": {
+              "description": "MIDI pitch of the top visible row. A fraction means the row is partly scrolled out.",
+              "maximum": 127,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "selected": {
+          "additionalProperties": false,
+          "description": "The selected track and clip, which are also what the piano roll shows. If they do not exist, the first track is selected.",
+          "properties": {
+            "clip": {
+              "description": "Clip id on that track. Absent if no clip is selected.",
+              "type": "string"
+            },
+            "track": {
+              "description": "Track id.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "track"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
     }
   },
   "required": [

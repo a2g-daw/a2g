@@ -5,7 +5,7 @@
   import Mixer from "./lib/Mixer.svelte";
   import PianoRoll from "./lib/PianoRoll.svelte";
   import { commands, editingNotes, run } from "./lib/commands";
-  import { alt, formatPosition, pitchName, shifted, shortcut } from "./lib/format";
+  import { alt, formatPosition, pitchName, shifted } from "./lib/format";
   import Grids from "./lib/Grids.svelte";
   import { history, toggleArm, toggleMute, toggleSolo } from "./lib/history.svelte";
   import { addMarker } from "./lib/markers";
@@ -14,7 +14,7 @@
   import { previewSound } from "./lib/preview-sound.svelte";
   import { revealTrack } from "./lib/reveal";
   import { notice, selection, transport, view } from "./lib/state.svelte";
-  import { loadView, saveView, viewData } from "./lib/view-store";
+  import { applyView, DEFAULT_LOWER_HEIGHT, storedView, storeView, viewSettings } from "./lib/view-store";
   import { project } from "./lib/project.svelte";
   import SaveDialog from "./lib/SaveDialog.svelte";
   import { trackDrag } from "./lib/track-drag.svelte";
@@ -23,22 +23,23 @@
   import ZoomButtons from "./lib/ZoomButtons.svelte";
 
   transport.engine = previewSound;
-  loadView();
+  applyView(storedView());
+  // New projects start with the settings last used in one. A file's stay with it.
   $effect(() => {
-    const data = viewData();
-    const timer = setTimeout(() => saveView(data), 250); // once it settles
+    if (project.opened) return;
+    const data = JSON.stringify(viewSettings());
+    const timer = setTimeout(() => storeView(data), 250); // once it settles
     return () => clearTimeout(timer);
   });
 
-  const DEFAULT_H = 324;
   const MIN_H = 264; // the mixer's faders stay usable down to here
   const KEEP_ABOVE = 334; // transport bar, toolbar and snap bar plus a usable strip of arrangement
 
-  let bottomH = $state(DEFAULT_H);
   let windowH = $state(1000);
   // Clamped on read, so shrinking the window never hides the arrangement.
   const maxH = $derived(Math.max(MIN_H, windowH - KEEP_ABOVE));
-  const height = $derived(Math.min(maxH, Math.max(MIN_H, bottomH)));
+  const height = $derived(Math.min(maxH, Math.max(MIN_H, view.bottomH)));
+  const resize = (h: number) => (view.bottomH = Math.round(Math.min(maxH, Math.max(MIN_H, h))));
 
   let grab: { y: number; h: number } | null = null;
   function grabStart(e: PointerEvent & { currentTarget: HTMLElement }) {
@@ -51,7 +52,7 @@
     if (!dir) return;
     e.preventDefault();
     e.stopPropagation();
-    bottomH = height + dir * 20;
+    resize(height + dir * 20);
   }
 
   const isTyping = (e: Event) =>
@@ -79,7 +80,7 @@
   }
   let arrangement: Arrangement;
   $effect(() => {
-    if (project.loads) untrack(() => arrangement.showProject());
+    if (project.loads) untrack(() => arrangement.restoreScroll());
   });
   let roll = $state<PianoRoll>();
   function trackEditor(e: PointerEvent) {
@@ -178,7 +179,7 @@
   onkeydown={shortcuts}
   onclick={releaseFocus}
   onpointerdowncapture={trackEditor}
-  onpagehide={() => saveView()}
+  onpagehide={() => project.opened || storeView()}
 />
 
 <div class="app" style="--focus-track:{selection.track.color}">
@@ -204,9 +205,9 @@
       aria-valuenow={height}
       title="Drag to resize. Double-click to reset."
       onpointerdown={grabStart}
-      onpointermove={(e) => grab && (bottomH = grab.h + grab.y - e.clientY)}
+      onpointermove={(e) => grab && resize(grab.h + grab.y - e.clientY)}
       onlostpointercapture={() => (grab = null)}
-      ondblclick={() => (bottomH = DEFAULT_H)}
+      ondblclick={() => (view.bottomH = DEFAULT_LOWER_HEIGHT)}
       onkeydown={resizeKey}
     ></div>
     <div class="tabs">
@@ -269,10 +270,6 @@
       {:else if inRoll}
         <span><kbd>Space</kbd> Play / stop</span>
         <span><kbd>↑</kbd><kbd>↓</kbd> Track</span>
-        <span><kbd>Del</kbd> Delete</span>
-        <span><kbd>{shortcut("A")}</kbd> Select all</span>
-        <span><kbd>{shortcut("D")}</kbd> Duplicate</span>
-        <span><kbd>Q</kbd> Quantize</span>
         <span><kbd>G</kbd><kbd>H</kbd> Zoom time</span>
         <span><kbd>{shifted("G")}</kbd><kbd>{shifted("H")}</kbd> Zoom pitch</span>
         <span><kbd>F</kbd> Fit clip</span>
@@ -282,9 +279,6 @@
         <span><kbd>M</kbd> Mute</span>
         <span><kbd>S</kbd> Solo</span>
         <span><kbd>R</kbd> Arm</span>
-        <span><kbd>Del</kbd> Delete</span>
-        <span><kbd>{shortcut("E")}</kbd> Split</span>
-        <span><kbd>{shortcut("D")}</kbd> Duplicate</span>
         <span><kbd>Drag ruler</kbd> Loop</span>
         <span><kbd>{shifted("M")}</kbd> Marker</span>
         <span><kbd>G</kbd><kbd>H</kbd> Zoom</span>

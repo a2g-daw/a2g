@@ -13,6 +13,7 @@ The `.a2g` project format — the heart of A2G.
 
 | Version | Change |
 | --- | --- |
+| 0.5.0 | Adds the optional `view`. Older files are still valid. |
 | 0.4.0 | Adds the optional `metronome`. Older files are still valid. |
 | 0.3.0 | Adds the optional `height`, `muted`, `solo` and `armed` on tracks, and `master`. Older files are still valid. |
 | 0.2.0 | Adds the optional `markers` and `loop`. Every 0.1.0 file is still valid. |
@@ -38,6 +39,33 @@ optional to read and always written.
 | `master.muted` | Stereo Out mute | `false` |
 | `metronome.enabled` | Metronome on or off | `false` |
 
+## View
+
+`view` holds how the project looked when it was saved, so that it opens looking
+the same. Every field is optional. Changing the view is **not an edit**: an app
+must not report unsaved changes for it, and writes the current view whenever the
+project is saved.
+
+| Field | Meaning | If absent |
+| --- | --- | --- |
+| `arrangement.zoom` | Time zoom; 1 fits the whole timeline to the window | 1 |
+| `arrangement.scrollLeft` | First visible beat | 0 |
+| `arrangement.scrollTop` | Vertical scroll in pixels | 0 |
+| `arrangement.snap` | Snap on or off | `true` |
+| `arrangement.grid` | Snap grid in beats: 1, 0.5, 0.25 or 0.125 | 1 |
+| `pianoRoll.pixelsPerBeat` | Time zoom | 40 |
+| `pianoRoll.rowHeight` | Pitch zoom, in pixels per semitone | 14 |
+| `pianoRoll.scrollLeft` | First visible beat | the open clip is brought into view |
+| `pianoRoll.topPitch` | MIDI pitch of the top visible row | the same |
+| `pianoRoll.grid` | Grid in beats, as above | 0.25 |
+| `lowerZone.tab` | `"mixer"` or `"pianoRoll"` | `"mixer"` |
+| `lowerZone.height` | Height in pixels | 324 |
+| `selected.track`, `selected.clip` | Ids of the selected track and clip, which the piano roll shows | the first track, no clip |
+
+Sizes that do not suit the window are limited on screen, not refused. The piano
+roll's scroll is written only while the piano roll is showing. A `selected` id that
+does not exist is ignored.
+
 ## Formatting
 
 The same project always gives the same bytes:
@@ -51,8 +79,8 @@ The same project always gives the same bytes:
 
 ## What is not in the file
 
-- **Where the user is looking**, such as zoom, scroll and selection: looking at a
-  project must not change it. Track heights are a deliberate exception.
+- **What only matters while working**: the playhead, selected notes, the clipboard
+  and the undo history.
 - **Anything derived**, such as waveform peaks. An audio clip stores only the
   path of its `source`.
 

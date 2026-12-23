@@ -6,7 +6,7 @@
   import Icon from "./Icon.svelte";
   import { addNote, HIGH, LOW, noteDrag, type NoteGrip, type Point } from "./note-drag.svelte";
   import Ruler from "./Ruler.svelte";
-  import { BEATS_PER_BAR, notice, selection, TOTAL_BEATS, transport, view } from "./state.svelte";
+  import { BEATS_PER_BAR, notice, rollPlace, selection, TOTAL_BEATS, transport, view } from "./state.svelte";
 
   const KEYS_W = 64;
   const RULER_H = 24;
@@ -65,6 +65,7 @@
     flushSync(); // the content needs its new size before it can scroll there
     scroller[side] = spot * (time ? ppb : rowH) - anchor;
     pinned = { axis, anchor, spot, scroll: scroller[side] };
+    rememberScroll(true);
     follow();
   }
   /** Fills the view with the selected clip, or the track's first one. Rows
@@ -81,7 +82,19 @@
     flushSync();
     scroller.scrollLeft = (clip.start + clip.duration / 2) * ppb - pageW / 2;
     if (p.length) scroller.scrollTop = (HIGH - (high + low) / 2 + 0.5) * rowH - pageH / 2;
+    rememberScroll(true);
     follow();
+  }
+  /* As in the arrangement: `view` follows only when the pixels change. */
+  let seen = { left: 0, top: 0 };
+  function rememberScroll(moved = false) {
+    if (!scroller) return;
+    // Some browsers scroll a little past the start and spring back.
+    const left = Math.max(0, scroller.scrollLeft);
+    const top = Math.max(0, scroller.scrollTop);
+    if (moved || left !== seen.left) view.rollLeft = left / ppb;
+    if (moved || top !== seen.top) view.rollTop = HIGH - top / rowH;
+    seen = { left, top };
   }
   function wheel(e: WheelEvent) {
     if ((!e.ctrlKey && !e.metaKey) || !scroller) return;
@@ -124,22 +137,33 @@
 
   const ready = $derived(viewW > 0 && viewH > 0);
 
-  // Bring the selected clip (or the track's first one) into view. Clips picked
+  // An opened file says where to look. Otherwise, bring the selected clip (or the track's first one) into view. Clips picked
   // inside the piano roll are in view already, so those leave the scroll alone.
   let placed: HTMLElement | undefined;
   $effect(() => {
     if (!scroller || !ready) return;
+    const place = rollPlace.next;
     const clip = selection.clip ?? track.clips[0];
     if (placed === scroller && untrack(() => selection.scope) === "notes") return;
     placed = scroller;
+    if (place && !place.used) {
+      place.used = true;
+      untrack(() => {
+        scroller!.scrollTop = (HIGH - place.topPitch) * rowH;
+        scroller!.scrollLeft = place.left * ppb;
+        seen = { left: scroller!.scrollLeft, top: scroller!.scrollTop };
+      });
+      return;
+    }
     const inClip = untrack(() => clip?.notes) ?? []; // edits must not scroll
-    if (!inClip.length) return;
+    if (!inClip.length) return untrack(() => rememberScroll(true));
     const p = inClip.map((n) => n.pitch);
     const middle = (Math.min(...p) + Math.max(...p)) / 2;
     // Follows the selection only: not zoom, resizing or a clip being dragged.
     untrack(() => {
       scroller!.scrollTop = (HIGH - middle + 0.5) * rowH - pageH / 2;
       scroller!.scrollLeft = clip.start * ppb;
+      rememberScroll(true);
     });
   });
 
@@ -269,7 +293,10 @@
     bind:clientWidth={viewW}
     bind:clientHeight={viewH}
     onwheel={wheel}
-    onscroll={follow}
+    onscroll={() => {
+      rememberScroll();
+      follow();
+    }}
     style="--c:{track.color}; --beat:{ppb}px; --bar:{ppb * BEATS_PER_BAR}px;
            --step:{ppb * lineStep}px; --row:{rowH}px;
            --keys:{KEYS_W}px; --ruler:{RULER_H}px; --velocity:{VELOCITY_H}px"
